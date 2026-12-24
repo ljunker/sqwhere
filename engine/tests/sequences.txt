@@ -1,0 +1,50 @@
+# Sequences that must be accepted call by call and end in a getout.
+# One call per line, sequences separated by blank lines.
+
+heads square thru 4
+
+heads square thru 4
+swing thru
+boys run
+ferris wheel
+centers pass thru
+
+heads square thru 2
+right and left thru
+veer left
+ferris wheel
+centers square thru 3
+
+sides touch 1/4
+centers trade
+face in
+wheel and deal
+track 2
+recycle
+slide thru
+
+heads square thru 2
+pass thru
+chase right
+face in
+hinge
+spin chain thru
+relay the deucey
+
+heads square thru 2
+right and left thru
+flutter wheel
+spin chain thru
+spin chain the gears
+spin the top
+linear cycle
+partner trade
+
+sides touch 1/4
+boys run
+face in
+crossfire
+acey deucey
+centers trade
+spin chain the gears
+trade the wave

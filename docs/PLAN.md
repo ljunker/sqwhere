@@ -2,7 +2,7 @@
 
 Du callst ins Mikro, und auf dem Bildschirm tanzt ein virtueller Square mit. Zielplattform ist eine native macOS-App.
 
-Stand: Vorabprüfung abgeschlossen, noch kein Anwendungscode.
+Stand: Die Engine (Phase 2) ist fertig und unter Linux getestet. Der Test auf dem Mac steht noch aus.
 
 ## Kurzfassung
 
@@ -137,7 +137,7 @@ Noch angenommen: Üben zuerst, Auftritt vor Publikum später.
 
 ## Nächste Schritte
 
-1. **Engine (Phase 2) vorziehen.** Sie braucht keine Aufnahmen und lässt sich ohne Mac bauen und testen.
+1. **Engine auf dem Mac bauen und testen.** Anleitung im [README](../README.md). Danach kann Phase 3 beginnen, die erste App.
 2. **Aufnahmen**, sobald sie da sind: 5 bis 10 Minuten vom Ausgang „Voice only“, während Musik läuft, dazu eine grobe Liste der gerufenen Calls. Damit startet Phase 1.
 3. **Vor Phase 4** ist Phase 1 abgeschlossen und der Erkenner ausgewählt.
 
