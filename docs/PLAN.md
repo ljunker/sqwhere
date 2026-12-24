@@ -1,0 +1,147 @@
+# sqwhere: Projektplan
+
+Du callst ins Mikro, und auf dem Bildschirm tanzt ein virtueller Square mit. Zielplattform ist eine native macOS-App.
+
+Stand: Vorabprüfung abgeschlossen, noch kein Anwendungscode.
+
+## Kurzfassung
+
+- **Engine:** Sd entscheidet, ob ein Call legal ist und wo die acht Tänzer danach stehen.
+- **Bewegung:** Sd kennt nur Anfangs- und Endpositionen, keine Wege. Die Wege kommen aus den Animationsdaten von Taminations. Wo eine passende Animation fehlt, wird ein einfacher Weg berechnet.
+- **Sprache:** offline auf dem Mac, mit einem Erkenner, der nur Square-Dance-Calls kennt. Freies Diktat ist unbrauchbar (Messung unten).
+- **Größtes Risiko:** die Spracherkennung mit echter Stimme und Musik. Sie wird deshalb zuerst geprüft, vor allem anderen.
+
+## Was geprüft wurde
+
+| Frage | Ergebnis |
+|---|---|
+| Baut Sd aus dem Quellcode? | Ja, Version 39.86 unter Linux ohne Änderungen. Ein Mac-Makefile liegt bei, ist aber noch nicht getestet. |
+| Lässt sich Sd steuern? | Ja. Eine Testfolge (Heads Square Thru 4, Swing Thru, Boys Run, Ferris Wheel, Centers Pass Thru, Star Thru) lief per Skript durch. |
+| Lässt sich eine eigene Oberfläche anbinden? | Ja, über die abstrakte Klasse `iobase` in `sd.h`. SquareDesk (macOS) macht das bereits so. |
+| Gibt es Bewegungsdaten? | Ja. Taminations enthält 1590 Animationen für Mainstream und Plus, mit Wegen, Handhaltungen und Dauer in Beats. |
+| Passen die Namen zusammen? | Teilweise. Direkt über den Namen treffen 70 von 185 Mainstream- und 35 von 52 Plus-Einträgen aus Sd. Viele der übrigen sind Varianten wie „1/2 press ahead“ oder Bausteine wie „@0 and roll“. |
+| Kennt der Erkenner die Wörter? | Fast alle. Im kleinen englischen Vosk-Modell fehlen für Mainstream und Plus nur `allemande`, `beaus`, `acey` und `deucey`. |
+
+### Messung zur Spracherkennung
+
+30 Calls, jeweils mit synthetischer Stimme gesprochen, ohne Musik, Modell `vosk-model-small-en-us-0.15`:
+
+| Modus | Richtig | Rechenzeit pro Call |
+|---|---|---|
+| Freies Diktat, alle Stimmen | 9 von 90 | 0,91 s |
+| Feste Call-Liste, alle Stimmen | 65 von 90 | 0,08 s |
+| davon englische Stimmen (US und GB) | 58 von 60 | |
+| davon deutsche Stimme | 7 von 30 | |
+
+Einschränkungen: Die Call-Liste hatte nur rund 50 Einträge. Die deutsche Stimme liest Englisch nach deutschen Regeln und ist damit deutlich schlechter als ein deutscher Caller. Die Zahlen zeigen, dass die feste Liste nötig ist. Sie sagen nichts darüber, wie gut es mit echter Stimme und Musik läuft.
+
+„Acey Deucey“ scheiterte bei beiden englischen Stimmen und braucht eine eigene Aussprache.
+
+## Was es schon gibt
+
+- **SquareDesk** (macOS): Musikplayer mit eingebautem Sd. Im aktuellen Quellcode ist keine Spracheingabe zu finden. Tänzer gleiten geradlinig zum Ziel.
+- **Taminations**: Sequencer mit schönen Animationen und Mikrofonknopf. Er nutzt das Diktat des Betriebssystems und wartet nach jedem Call auf eine Pause.
+- **Callarama 2** (Windows): laut CallerLab mit Spracheingabe für Englisch und Deutsch. Nicht selbst geprüft.
+
+Neu an sqwhere: durchgehend zuhören, im Takt der Musik, mit einer Ansicht für Beamer oder Fernseher.
+
+## Aufbau
+
+```
+Mikrofon
+  -> Spracherkennung     Audio zu Wortfolge, mit Konfidenz
+  -> Call-Parser         Wortfolge zu Sd-Eingabe, Füllwörter verwerfen
+  -> Sd-Engine           legal? neue Formation?
+  -> Choreografie        Weg jedes Tänzers, in Beats
+  -> Warteschlange       Calls kommen, während noch getanzt wird
+  -> Anzeige             Square, erkannter Call, Verlauf
+```
+
+### Spracherkennung
+
+Zwei Kandidaten hinter derselben Schnittstelle:
+
+1. **Vosk mit fester Call-Liste.** Kann nur Wörter aus der Liste ausgeben. Im Vorabtest brauchbar. Nachteil: Das letzte Release im npm-Verzeichnis stammt von 2022.
+2. **Apple Speech mit eigenem Sprachmodell** (ab macOS 14). Erlaubt eigene Aussprachen, etwa für „allemande“. Nachteil: Es bevorzugt Calls nur, statt sich auf sie zu beschränken.
+
+Start mit Vosk. Die Entscheidung fällt in Phase 1 anhand echter Aufnahmen.
+
+Sd kann die in der aktuellen Formation möglichen Calls auflisten. Diese Liste dient nur als Entscheidungshilfe bei ähnlich klingenden Calls. Als harter Filter wäre sie falsch: Ein illegaler Call würde sonst still zu einem anderen, legalen umgedeutet.
+
+### Call-Parser
+
+- Schreibweisen angleichen: Sd verlangt „flutter wheel“, „flutterwheel“ lehnt es ab.
+- Gesprochene Kurzformen ergänzen: „Heads Square Thru“ wird zu Heads starten, dann Square Thru 4.
+- Aneinandergereihte Calls trennen: „Swing Thru, Boys Run, Ferris Wheel“ in einem Atemzug.
+- Patter und Ansagen ignorieren.
+- Sprachbefehle für „zurück“ und „neu aufstellen“, zusätzlich auf der Tastatur.
+
+### Sd-Engine
+
+- Sd läuft in einem eigenen Thread, weil seine Hauptschleife auf Eingaben wartet.
+- Eine eigene `iobase`-Klasse nimmt Calls an und meldet Ergebnis oder Fehlertext.
+- Positionen werden direkt aus dem internen Zustand gelesen, nicht aus der Textgrafik.
+- Der Sd-Quellcode bleibt möglichst unverändert, damit neue Versionen leicht einzuspielen sind.
+
+Sd deckt nicht alles ab, was man auf der Fläche ruft. Es meldet zum Beispiel „left allemande (at home)“ als möglichen Abschluss. „Right and Left Grand“, „Promenade“ und „Circle Left“ fehlen als einfache Calls in den Mainstream- und Plus-Einträgen. Diese Eröffnungen und Abschlüsse brauchen eine eigene kleine Logik um Sd herum.
+
+### Choreografie
+
+Für jeden Call der Reihe nach:
+
+1. Taminations-Animation suchen, bei der Call und Startformation passen, auch gedreht oder gespiegelt.
+2. Prüfen, ob sie dort endet, wo Sd die Tänzer sieht. Sd hat immer recht.
+3. Sonst einen weichen Weg berechnen, der rechtsherum ausweicht und Zusammenstöße vermeidet.
+
+So steht nach jedem Call garantiert die richtige Formation auf dem Bildschirm, auch ohne passende Animation.
+
+### Anzeige
+
+- Draufsicht mit Paarnummern, Farben, Blickrichtung und Handhaltungen.
+- Publikumsfenster für den zweiten Bildschirm: groß, kontrastreich, ohne Bedienelemente.
+- Caller-Fenster: erkannter Call, Konfidenz, Verlauf, Formation, möglicher Abschluss, Mikrofonpegel.
+- Unmöglicher Call: Der Square bleibt stehen, die Meldung erscheint nur beim Caller.
+- Tempo in BPM einstellbar. Staut sich die Warteschlange, tanzt der Square etwas schneller.
+
+### Technik
+
+- Swift und SwiftUI für die App, Sd als eingebundene C++-Bibliothek.
+- Engine-Anbindung und Parser ohne Apple-Abhängigkeiten, damit sie überall automatisch testbar sind.
+- App bauen, Mikrofon und Anzeige testen geht nur auf einem Mac.
+
+## Phasen
+
+| Phase | Inhalt | Fertig, wenn |
+|---|---|---|
+| 1. Sprachtest | Kleines Testprogramm, beide Erkenner gegen echte Aufnahmen, mit und ohne Musik | Mindestens 90 % der Calls richtig, unter 1 % falsch ausgeführt, Ergebnis höchstens 0,5 s nach Call-Ende |
+| 2. Engine | Sd als Bibliothek mit eigener Schnittstelle, Undo, Neustart, Fehlermeldungen | Bekannte Sequenzen liefern dieselben Formationen wie `sdtty` |
+| 3. Erste App | Calls eintippen, Square bewegt sich auf berechneten Wegen | Eine ganze Mainstream-Sequenz läuft sichtbar durch |
+| 4. Mikrofon | Spracherkennung, Parser und Warteschlange anschließen | Eine Sequenz lässt sich ohne Tastatur callen |
+| 5. Schöne Bewegung | Taminations-Daten, Handhaltungen, Takt | Die 50 häufigsten Calls haben echte Animationen |
+| 6. Auftritt | Publikumsfenster, Eröffnungen und Abschlüsse, Einstellungen, signierte App | Ein kompletter Tip mit Musik läuft durch |
+
+Verfehlt Phase 1 das Ziel, gibt es zwei Auswege: ein auf deine Stimme angepasstes Modell oder eine Sprechtaste, die nur beim Callen zuhört.
+
+## Lizenz
+
+Sd steht unter GPL 2 oder später, Taminations unter GPL 3. Zusammen ergibt das GPL 3 für die App. Für dich allein ist das egal. Gibst du sie weiter, musst du den Quellcode mitliefern. Der Mac App Store verträgt sich schlecht mit der GPL, die Weitergabe als signierter Download ist der einfachere Weg.
+
+## Offene Fragen
+
+1. **Level:** Angenommen sind Mainstream und Plus.
+2. **Einsatz:** Zum Üben allein oder vor Publikum mit Musik? Angenommen ist beides, Üben zuerst.
+3. **Mac:** Welches Modell, welche macOS-Version? Angenommen sind Apple Silicon und mindestens macOS 14.
+4. **Mikrofon:** Gibt es am Mischpult ein Signal nur mit deiner Stimme? Das würde die Erkennung stark erleichtern.
+
+## Nächster Schritt
+
+Fünf bis zehn Minuten Aufnahme von deinem Callen, einmal ohne und einmal mit Musik, am besten mit dem Mikrofon, das du später nutzt. Dazu eine grobe Liste der gerufenen Calls. Damit startet Phase 1.
+
+## Quellen
+
+- Sd: <https://www.challengedance.org/sd/>
+- Taminations: <https://github.com/bradchristie/taminations-flutter>
+- SquareDesk: <https://github.com/mpogue2/SquareDesk>
+- Callarama: <https://knowledge.callerlab.org/callarama/>
+- Vosk-Modelle: <https://alphacephei.com/vosk/models>
+- Apple, eigenes Sprachmodell: <https://developer.apple.com/documentation/speech/sfcustomlanguagemodeldata>
