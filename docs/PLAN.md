@@ -9,7 +9,7 @@ Stand: Vorabprüfung abgeschlossen, noch kein Anwendungscode.
 - **Engine:** Sd entscheidet, ob ein Call legal ist und wo die acht Tänzer danach stehen.
 - **Bewegung:** Sd kennt nur Anfangs- und Endpositionen, keine Wege. Die Wege kommen aus den Animationsdaten von Taminations. Wo eine passende Animation fehlt, wird ein einfacher Weg berechnet.
 - **Sprache:** offline auf dem Mac, mit einem Erkenner, der nur Square-Dance-Calls kennt. Freies Diktat ist unbrauchbar (Messung unten).
-- **Größtes Risiko:** die Spracherkennung mit echter Stimme und Musik. Sie wird deshalb zuerst geprüft, vor allem anderen.
+- **Größtes Risiko:** die Spracherkennung mit echter Stimme und Musik. Sie wird geprüft, sobald Aufnahmen da sind, und auf jeden Fall vor dem Anschluss des Mikrofons. Der Ausgang „Voice only“ senkt das Risiko.
 
 ## Was geprüft wurde
 
@@ -48,7 +48,7 @@ Neu an sqwhere: durchgehend zuhören, im Takt der Musik, mit einer Ansicht für 
 ## Aufbau
 
 ```
-Mikrofon
+Mikrofon („Voice only“)
   -> Spracherkennung     Audio zu Wortfolge, mit Konfidenz
   -> Call-Parser         Wortfolge zu Sd-Eingabe, Füllwörter verwerfen
   -> Sd-Engine           legal? neue Formation?
@@ -113,7 +113,7 @@ So steht nach jedem Call garantiert die richtige Formation auf dem Bildschirm, a
 
 | Phase | Inhalt | Fertig, wenn |
 |---|---|---|
-| 1. Sprachtest | Kleines Testprogramm, beide Erkenner gegen echte Aufnahmen, mit und ohne Musik | Mindestens 90 % der Calls richtig, unter 1 % falsch ausgeführt, Ergebnis höchstens 0,5 s nach Call-Ende |
+| 1. Sprachtest | Kleines Testprogramm, beide Erkenner gegen echte Aufnahmen vom Ausgang „Voice only“ | Mindestens 90 % der Calls richtig, unter 1 % falsch ausgeführt, Ergebnis höchstens 0,5 s nach Call-Ende |
 | 2. Engine | Sd als Bibliothek mit eigener Schnittstelle, Undo, Neustart, Fehlermeldungen | Bekannte Sequenzen liefern dieselben Formationen wie `sdtty` |
 | 3. Erste App | Calls eintippen, Square bewegt sich auf berechneten Wegen | Eine ganze Mainstream-Sequenz läuft sichtbar durch |
 | 4. Mikrofon | Spracherkennung, Parser und Warteschlange anschließen | Eine Sequenz lässt sich ohne Tastatur callen |
@@ -126,16 +126,22 @@ Verfehlt Phase 1 das Ziel, gibt es zwei Auswege: ein auf deine Stimme angepasste
 
 Sd steht unter GPL 2 oder später, Taminations unter GPL 3. Zusammen ergibt das GPL 3 für die App. Für dich allein ist das egal. Gibst du sie weiter, musst du den Quellcode mitliefern. Der Mac App Store verträgt sich schlecht mit der GPL, die Weitergabe als signierter Download ist der einfachere Weg.
 
-## Offene Fragen
+## Festgelegt
 
-1. **Level:** Angenommen sind Mainstream und Plus.
-2. **Einsatz:** Zum Üben allein oder vor Publikum mit Musik? Angenommen ist beides, Üben zuerst.
-3. **Mac:** Welches Modell, welche macOS-Version? Angenommen sind Apple Silicon und mindestens macOS 14.
-4. **Mikrofon:** Gibt es am Mischpult ein Signal nur mit deiner Stimme? Das würde die Erkennung stark erleichtern.
+- **Level:** Mainstream und Plus. Höhere Level später.
+- **Mac:** MacBook mit M2 Pro und aktuellem macOS. Die App muss nur dort laufen, ältere Versionen werden nicht unterstützt.
+- **Ton:** Die meisten Anlagen haben einen Ausgang „Voice only“. Er ist der Standardeingang der App. Das Mikrofon hört trotzdem etwas Musik aus dem Raum mit.
+- **Anlagen ohne „Voice only“:** Hier braucht es ein zweites Mikrofon oder eine Aufteilung des Mikrofonsignals. Das Gemisch aus Stimme und Musik ist kein Ziel.
 
-## Nächster Schritt
+Noch angenommen: Üben zuerst, Auftritt vor Publikum später.
 
-Fünf bis zehn Minuten Aufnahme von deinem Callen, einmal ohne und einmal mit Musik, am besten mit dem Mikrofon, das du später nutzt. Dazu eine grobe Liste der gerufenen Calls. Damit startet Phase 1.
+## Nächste Schritte
+
+1. **Engine (Phase 2) vorziehen.** Sie braucht keine Aufnahmen und lässt sich ohne Mac bauen und testen.
+2. **Aufnahmen**, sobald sie da sind: 5 bis 10 Minuten vom Ausgang „Voice only“, während Musik läuft, dazu eine grobe Liste der gerufenen Calls. Damit startet Phase 1.
+3. **Vor Phase 4** ist Phase 1 abgeschlossen und der Erkenner ausgewählt.
+
+Für den Anschluss an den Mac ist ein USB-Audiointerface mit Line-Eingang vorgesehen. Die Kopfhörerbuchse des MacBooks ist nicht für Line-Pegel gemacht.
 
 ## Quellen
 
