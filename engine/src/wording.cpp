@@ -55,19 +55,37 @@ const std::vector<Rule> &synonyms()
          {"\\bdo ?s[ai] ?do\\b", "do-sa-do"},
 
          // Dancers
-         {"^2 ladies chain\\b", "ladies chain"},
+         {"\\b2 ladies chain\\b", "ladies chain"},
          {"^4 ladies chain\\b", "all 4 ladies chain"},
          {"\\b(?:all )?(?:the |4 )?ladies\\b(?! chain)", "girls"},
          {"\\bmen\\b", "boys"},
          {"^all (?:the )?(boys|girls)\\b", "$1"},
          {"^(boys|girls|centers|ends) only\\b", "$1"},
          {"^(?:everybody|everyone|each side|all(?! [48]\\b)) ", ""},
+         {"\\bdo an? ", ""},
 
          // Calls
          {"\\ball 8 circulate\\b", "circulate"},
          {"\\bsingle file circulate\\b", "column circulate"},
          {"\\bsingle hinge\\b", "hinge"},
-         {"\\bstep to an ocean wave\\b", "step to a wave"},
+         {"\\b(?:half|1/2) way\\b", "halfway"},
+         {"\\bcome into the middle\\b", "come in to the middle"},
+         {"\\b(?:do )?(?:the |your )?center(?:s|'s|s')? part (?:of |in )?(?:the |a )?load the boat$",
+          "do the centers part of load the boat"},
+         // Without saying who, because heads or sides are already in the center.
+         {"^do your part (?:of |in |on )?(?:the |a )?load the boat$", "do the centers part of load the boat"},
+         {"\\b(?:step to an ocean wave|do-sa-do to (?:a|an ocean) wave)\\b", "step to a wave"},
+         {"^(.*\\brun) (?:left|right)$", "$1"},   // The engine checks the direction.
+         {"\\bcast (?:right|left) (3/4|1/2|1/4)$", "cast off $1"},   // Also checked.
+         {"\\bvery center (?:boys|girls)\\b", "very centers"},   // Also checked.
+         {"^ends face$", "ends face in"},
+         {"\\bcircle 4 (\\S+/\\S+)$", "circle 4 left $1"},
+         // Hand in hand or not, everyone ends up in the same place.
+         {"^(.* )?(?:right |left )?pull by$", "$1pass thru"},
+         {"^(?:forward and back|change hands)$", "nothing"},
+         // What is left when the next call is not one of Sd's, such as "allemande left".
+         {"\\bsquare thru (?:but )?on (?:the )?(?:4th|fourth|4)(?: hand)?$", "square thru 3"},
+         {"\\bsquare thru (?:but )?on (?:the )?(?:3rd|third|3)(?: hand)?$", "square thru 2"},
          {"\\broll ?away(?: with a (?:half|1/2) sashay)?$", "roll away"},
          {"\\b(?:half|1/2) square thru$", "square thru 2"},
          {"\\b3/4 square thru$", "square thru 3"},
@@ -112,6 +130,10 @@ std::vector<std::string> sd_wordings(const std::string &text)
    const std::string translated = apply(synonyms(), text);
    add(translated);
    add(apply(repetition_first(), translated));
+   // A square thru is a full one unless the caller says otherwise. The number is
+   // only added here so that completions still offer the others.
+   static const std::regex full("^(?!.*split square thru$)(?:.* )?square thru$");
+   if (std::regex_match(translated, full)) add(translated + " 4");
    add(text);
    return wordings;
 }

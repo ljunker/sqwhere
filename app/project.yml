@@ -11,9 +11,80 @@ settings:
     ARCHS: arm64
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
+    # The engine is built by CMake, which reads and writes outside of Xcode's sandbox.
     ENABLE_USER_SCRIPT_SANDBOXING: NO
+    ENGINE_BUILD_DIR: $(BUILD_DIR)/engine
+    SWIFT_INCLUDE_PATHS: $(SRCROOT)/../engine/include/sqwhere
+    LIBRARY_SEARCH_PATHS: $(inherited) $(ENGINE_BUILD_DIR)
+
+aggregateTargets:
+  Engine:
+    buildScripts:
+      - name: Build Sd and the engine with CMake
+        basedOnDependencyAnalysis: false
+        script: |
+          set -e
+          export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+          if ! command -v cmake > /dev/null; then
+            echo "error: CMake is missing. Install it with: brew install cmake"
+            exit 1
+          fi
+          cmake -S "$SRCROOT/.." -B "$ENGINE_BUILD_DIR" -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$ENGINE_BUILD_DIR" -j8 --target sqwhere_engine sd_calls
 
 targets:
+  # Everything except the views, so that it can be tested without starting the app.
+  SqwhereCore:
+    type: library.static
+    platform: macOS
+    sources: [Core]
+    dependencies:
+      - target: Engine
+
+  sqwhere:
+    type: application
+    platform: macOS
+    sources:
+      - App
+      - &animations
+        path: ../third_party/taminations
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: SqwhereCore
+    info:
+      path: Info.plist   # Generated as well.
+      properties:
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        CFBundleDevelopmentRegion: de
+        CFBundleLocalizations: [de]   # Otherwise, the system's own menu items are English.
+        LSApplicationCategoryType: public.app-category.music
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: "© 2026 Lars Junker, GPL 3 oder später"
+    postBuildScripts: &callDatabase
+      - name: Copy the call database
+        inputFiles: [$(ENGINE_BUILD_DIR)/sd_calls.dat]
+        outputFiles: [$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/sd_calls.dat]
+        script: |
+          mkdir -p "$(dirname "$SCRIPT_OUTPUT_FILE_0")"
+          cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+
+  SqwhereCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - CoreTests
+      - path: ../engine/tests/sequences.txt
+        buildPhase: resources
+      - *animations
+    dependencies:
+      - target: SqwhereCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    postBuildScripts: *callDatabase
+
   # Sound input for the recorder, later also for the speech recognition in the app.
   SqwhereAudio:
     type: library.static
@@ -85,9 +156,11 @@ targets:
         buildPhase: resources
     dependencies:
       - target: SqwhereSpeech
+      - target: SqwhereCore   # Only to ask Sd whether it knows the calls.
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+    postBuildScripts: *callDatabase
 
 schemes:
   sprachtest:
@@ -104,3 +177,10 @@ schemes:
         SqwhereAudioTests: [test]
     test:
       targets: [SqwhereAudioTests]
+  sqwhere:
+    build:
+      targets:
+        sqwhere: all
+        SqwhereCoreTests: [test]
+    test:
+      targets: [SqwhereCoreTests]

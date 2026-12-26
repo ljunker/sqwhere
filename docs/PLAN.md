@@ -2,7 +2,7 @@
 
 Du callst ins Mikro, und auf dem Bildschirm tanzt ein virtueller Square mit. Zielplattform ist eine native macOS-App.
 
-Stand: Die Engine (Phase 2) ist fertig und unter Linux getestet. Der Test auf dem Mac steht noch aus.
+Stand: Die Engine (Phase 2) ist fertig und besteht ihre Tests unter Linux und auf dem Mac. Die erste App (Phase 3) steht: Calls eintippen, der Square tanzt sie mit den Animationen aus Taminations.
 
 ## Kurzfassung
 
@@ -15,7 +15,7 @@ Stand: Die Engine (Phase 2) ist fertig und unter Linux getestet. Der Test auf de
 
 | Frage | Ergebnis |
 |---|---|
-| Baut Sd aus dem Quellcode? | Ja, Version 39.86 unter Linux ohne Änderungen. Ein Mac-Makefile liegt bei, ist aber noch nicht getestet. |
+| Baut Sd aus dem Quellcode? | Ja, Version 39.86 ohne Änderungen, unter Linux und auf dem Mac. |
 | Lässt sich Sd steuern? | Ja. Eine Testfolge (Heads Square Thru 4, Swing Thru, Boys Run, Ferris Wheel, Centers Pass Thru, Star Thru) lief per Skript durch. |
 | Lässt sich eine eigene Oberfläche anbinden? | Ja, über die abstrakte Klasse `iobase` in `sd.h`. SquareDesk (macOS) macht das bereits so. |
 | Gibt es Bewegungsdaten? | Ja. Taminations enthält 1590 Animationen für Mainstream und Plus, mit Wegen, Handhaltungen und Dauer in Beats. |
@@ -100,7 +100,7 @@ Sd kann die in der aktuellen Formation möglichen Calls auflisten. Diese Liste d
 - Positionen werden direkt aus dem internen Zustand gelesen, nicht aus der Textgrafik.
 - Der Sd-Quellcode bleibt möglichst unverändert, damit neue Versionen leicht einzuspielen sind.
 
-Sd deckt nicht alles ab, was man auf der Fläche ruft. Es meldet zum Beispiel „left allemande (at home)“ als möglichen Abschluss. „Right and Left Grand“, „Promenade“ und „Circle Left“ fehlen als einfache Calls in den Mainstream- und Plus-Einträgen. Diese Eröffnungen und Abschlüsse brauchen eine eigene kleine Logik um Sd herum.
+Sd deckt nicht alles ab, was man auf der Fläche ruft. Es meldet zum Beispiel „left allemande (at home)“ als möglichen Abschluss. „Right and Left Grand“, „Promenade“ und „Circle Left“ fehlen als einfache Calls in den Mainstream- und Plus-Einträgen. Diese Eröffnungen und Abschlüsse brauchen eine eigene kleine Logik um Sd herum. Für die Abschlüsse gibt es sie schon: Die Engine nimmt sie an, wenn Sds gemeldetes Getout passt, und stellt alle nach Hause.
 
 ### Choreografie
 
@@ -154,8 +154,8 @@ Noch angenommen: Üben zuerst, Auftritt vor Publikum später.
 
 ## Nächste Schritte
 
-1. **Engine auf dem Mac bauen und testen.** Anleitung im [README](../README.md). Danach kann Phase 3 beginnen, die erste App.
-2. **Aufnahmen** mit „sqwhere Aufnahme“ (siehe README): 5 bis 10 Minuten vom Ausgang „Voice only“, während Musik läuft, dazu eine grobe Liste der gerufenen Calls. Damit startet Phase 1.
+1. **Aufnahmen** mit „sqwhere Aufnahme“ (siehe README): 5 bis 10 Minuten vom Ausgang „Voice only“, während Musik läuft, dazu eine grobe Liste der gerufenen Calls. Damit startet Phase 1.
+2. **Phase 5** hängt nicht vom Mikrofon ab und ist vorgezogen: Die Animationen aus Taminations sind drin, mit Dauer in Beats. Auch die Handhaltungen werden gezeichnet. Es fehlt noch der Takt der Musik.
 3. **Vor Phase 4** ist Phase 1 abgeschlossen und der Erkenner ausgewählt.
 
 Den Anschluss an den Mac übernimmt ein Behringer Xenyx 302USB. Die Kopfhörerbuchse des MacBooks ist nicht für Line-Pegel gemacht.
