@@ -1,0 +1,7 @@
+module SqwhereEngine {
+   header "engine.h"
+   link "sqwhere_engine"
+   link "sd"
+   link "c++"
+   export *
+}

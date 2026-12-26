@@ -28,6 +28,8 @@ OPENERS = """
 heads square thru 4|sides square thru 4|heads square thru 2|heads pass the ocean
 sides pass the ocean|heads star thru|heads pass thru|sides touch 1/4|heads right and left thru
 heads flutter wheel|heads slide thru|sides square thru 3|heads lead right|sides lead left
+heads pass thru while the sides roll away|sides square thru 4 while the heads half sashay
+heads do the center part of load the boat|heads promenade halfway while the sides square thru 3
 """.strip().replace("\n", "|").split("|")
 
 CALLS = """
@@ -46,25 +48,48 @@ spin chain the gears|acey deucey|diamond circulate|flip the diamond|cut the diam
 follow your neighbor|follow your neighbor and spread|trade the wave|linear cycle|chase right
 crossfire|3/4 tag|explode the wave|explode and slide thru|ping pong circulate|peel the top
 single circle to a wave|grand swing thru|dixie grand|teacup chain|half sashay|1/2 sashay
+centers trade while the ends circulate|explode and star thru
+girls trade while the boys circulate|centers pass thru while the ends star thru
+centers square thru 3 while the ends slide thru|boys circulate while the others trade
+centers do the center part of load the boat while the ends star thru
 """.strip().replace("\n", "|").split("|")
 
 # The engine understands more wordings than sdtty. These are the same calls in
-# Sd's own spelling.
+# Sd's own spelling, one entry per prompt. The start is not included. From the
+# squared set, sdtty forgets the second of two simultaneous groups, so these are
+# two calls.
 SD_SPELLING = {
-    "all 8 circulate": "circulate",
-    "first couple go left, next couple go right": "first couple go left, next go right",
+    "all 8 circulate": ["circulate"],
+    "first couple go left, next couple go right": ["first couple go left, next go right"],
+    "heads pass thru while the sides roll away": ["pass thru", "sides roll away"],
+    "sides square thru 4 while the heads half sashay":
+        ["square thru 4", "heads half sashay"],
+    "heads square thru 4 while the sides roll away": ["square thru 4", "sides roll away"],
+    "heads do the center part of load the boat": ["do the centers part of load the boat"],
+    "heads promenade halfway while the sides square thru 3":
+        ["promenade halfway, while the others <anything>", "square thru 3"],
+    "centers trade while the ends circulate": ["centers (while the others)", "trade", "circulate"],
+    "girls trade while the boys circulate": ["girls (while the others)", "trade", "circulate"],
+    "boys circulate while the others trade": ["boys (while the others)", "circulate", "trade"],
+    "centers pass thru while the ends star thru": ["centers (while the others)", "pass thru", "star thru"],
+    "centers square thru 3 while the ends slide thru":
+        ["centers (while the others)", "square thru 3", "slide thru"],
+    "centers do the center part of load the boat while the ends star thru":
+        ["centers (while the others)", "do the centers part of load the boat", "star thru"],
+    "explode and star thru": ["explode and <anything>", "star thru"],
+    "explode and slide thru": ["explode and <anything>", "slide thru"],
 }
 
 
 class Engine:
-    def __init__(self, cli, database):
-        self.process = subprocess.Popen([cli, database, "plus"], stdin=subprocess.PIPE,
+    def __init__(self, cli, database, level="plus"):
+        self.process = subprocess.Popen([cli, database, level], stdin=subprocess.PIPE,
                                         stdout=subprocess.PIPE, text=True)
 
     def send(self, line):
         self.process.stdin.write(line + "\n")
         self.process.stdin.flush()
-        reply = {"dancers": {}}
+        reply = {"dancers": {}, "candidates": []}
         while True:
             answer = self.process.stdout.readline()
             if not answer:
@@ -76,6 +101,8 @@ class Engine:
             if key == "dancer":
                 who, x, y, facing = value.split()
                 reply["dancers"][who] = (float(x), float(y), int(facing))
+            elif key == "candidate":
+                reply["candidates"].append(value)
             else:
                 reply[key] = value
 
@@ -84,14 +111,30 @@ class Engine:
         return self.process.wait()
 
 
+def as_understood(call, reply):
+    """The engine adds "centers" where Sd insists on it."""
+    adds_centers = "CENTERS" in reply["last"].upper() and "center" not in call
+    return "centers " + call if adds_centers else call
+
+
+def sd_lines(call):
+    if call in SD_SPELLING:
+        return SD_SPELLING[call]
+    if call.startswith("centers ") and call[8:] in SD_SPELLING:
+        first, *rest = SD_SPELLING[call[8:]]
+        return ["centers " + first, *rest]
+    return [call]
+
+
 def sdtty_formations(sdtty, database, calls):
     """Returns the formation after each call: {dancer: (column, -row, facing)}."""
     first, *rest = calls
     if first.startswith(("heads ", "sides ")):
-        start, first = first[:5] + " start", first[6:]
+        start, spelling = first[:5] + " start", [first[6:]]
     else:
-        start = "just as they are"
-    typed = [SD_SPELLING.get(call, call) for call in (first, *rest)]
+        start, spelling = "just as they are", [first]
+    spellings = [SD_SPELLING.get(first, spelling)] + [sd_lines(call) for call in rest]
+    typed = [line for spelling in spellings for line in spelling]
 
     # Sdtty only offers calls it expects in a formation. Like the engine, it
     # tries any other call after "allow modifications". Find out where needed.
@@ -111,16 +154,20 @@ def sdtty_formations(sdtty, database, calls):
         # by a call is the last one drawn before the next prompt.
         chunks = re.split(r"(?m)^(?:\[[^]\n]*\] )?(?:\([^)\n]*\))?--> ", output)[1:]
         chunks = [chunk for chunk in chunks if not chunk.startswith("allow modifications")]
-        rejected = [index for index, chunk in enumerate(chunks[:len(calls)])
+        rejected = [index for index, chunk in enumerate(chunks[:len(typed)])
                     if "(no matches)" in chunk.split("\n")[0]]
         if not rejected:
             break
         if rejected[0] in unexpected:
-            raise RuntimeError(f"sdtty does not know {calls[rejected[0]]!r}")
+            raise RuntimeError(f"sdtty does not know {typed[rejected[0]]!r}")
         unexpected.add(rejected[0])
 
     formations = []
-    for chunk in chunks[:len(calls)]:
+    # A call is danced after the last of its lines.
+    for end in itertools.accumulate(map(len, spellings)):
+        if end > len(chunks):
+            break
+        chunk = chunks[end - 1]
         # Pictures follow the history line of their call, e.g. " 3:   boys run".
         picture = re.split(r"(?m)^ ?\d+:   .*$", chunk)[-1]
         dancers = {}
@@ -161,7 +208,7 @@ def differences(engine, original):
 
 def compare(args, steps):
     """steps: (call, engine reply) of all accepted calls."""
-    calls = [call for call, _ in steps]
+    calls = [as_understood(call, reply) for call, reply in steps]
     formations = sdtty_formations(args.sdtty, args.database, calls)
     if len(formations) != len(calls):
         return [f"sdtty answered {len(formations)} of {len(calls)} calls: {calls}"]

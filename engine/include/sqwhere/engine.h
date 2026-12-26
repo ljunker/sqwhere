@@ -62,7 +62,8 @@ typedef struct {
    int warning_count;               /* warnings about the latest call */
    const char *const *warnings;
 
-   int candidate_count;             /* completions, for SQ_INCOMPLETE_CALL and sq_engine_complete */
+   int candidate_count;             /* completions, for SQ_INCOMPLETE_CALL and sq_engine_complete;
+                                       the calls, for sq_engine_split */
    const char *const *candidates;
 } sq_result;
 
@@ -76,7 +77,11 @@ void sq_engine_destroy(sq_engine *engine);
 const sq_result *sq_engine_state(sq_engine *engine);
 
 /* Executes one complete call, e.g. "swing thru". From the squared set, a call
- * beginning with "heads" or "sides" makes those couples active. */
+ * beginning with "heads" or "sides" makes those couples active.
+ *
+ * "Left allemande", "right and left grand" and "promenade home" are accepted
+ * where they resolve the square. They count as calls and lead to the squared
+ * set. The next call begins a new sequence, so call_count is 1 after it. */
 const sq_result *sq_engine_call(sq_engine *engine, const char *text);
 
 /* Takes back the latest call. */
@@ -88,6 +93,13 @@ const sq_result *sq_engine_reset(sq_engine *engine);
 /* Lists calls in the current formation that begin with prefix (at most 50).
  * Being listed does not guarantee that the call is legal. */
 const sq_result *sq_engine_complete(sq_engine *engine, const char *prefix);
+
+/* Finds the calls in a text such as "recycle, sweep 1/4, boys run", with or
+ * without commas. Dances nothing. On success, the candidates are the calls,
+ * ready for sq_engine_call one after the other. Whether they are legal only
+ * shows then. Otherwise, the message is the part that is not understood, and
+ * the candidates are completions of the whole text, if there are any. */
+const sq_result *sq_engine_split(sq_engine *engine, const char *text);
 
 #ifdef __cplusplus
 }
