@@ -52,7 +52,51 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
 
+  # Speech recognition, to be used by the app once a recognizer is chosen.
+  SqwhereSpeech:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: Speech
+        excludes: [calls.txt]
+
+  # Compares the recognizers with recordings.
+  sprachtest:
+    type: tool
+    platform: macOS
+    sources: [Sprachtest]
+    dependencies:
+      - target: SqwhereSpeech
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.larsjunker.sprachtest
+    postBuildScripts:
+      - name: Copy the call list
+        inputFiles: [$(SRCROOT)/Speech/calls.txt]
+        outputFiles: [$(BUILT_PRODUCTS_DIR)/calls.txt]
+        script: cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+
+  SqwhereSpeechTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - SpeechTests
+      - path: Speech/calls.txt
+        buildPhase: resources
+    dependencies:
+      - target: SqwhereSpeech
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
+  sprachtest:
+    build:
+      targets:
+        sprachtest: all
+        SqwhereSpeechTests: [test]
+    test:
+      targets: [SqwhereSpeechTests]
   Aufnahme:
     build:
       targets:

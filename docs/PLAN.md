@@ -37,6 +37,23 @@ Einschränkungen: Die Call-Liste hatte nur rund 50 Einträge. Die deutsche Stimm
 
 „Acey Deucey“ scheiterte bei beiden englischen Stimmen und braucht eine eigene Aussprache.
 
+### Zweite Messung mit dem Sprachtest
+
+Dezember 2026, mit `sprachtest` (siehe README) und der vollen Call-Liste. 44 Calls, fünf synthetische Stimmen, keine Musik:
+
+| | Vosk | Apple mit eigenem Sprachmodell |
+|---|---|---|
+| Richtig, alle Stimmen | 207 von 220 (94 %) | 122 von 220 (55 %) |
+| davon vier englische Stimmen | 175 von 176 | 113 von 176 |
+| davon deutsche Stimme | 32 von 44 | 9 von 44 |
+| Falscher Call | 1 | 7 |
+| Verzögerung, Median | 0,49 s | 2,0 s (nur 12 Calls gemessen) |
+
+- Vosk liegt klar vorn. Die Entscheidung fällt trotzdem erst mit echten Aufnahmen.
+- Bei der deutschen Stimme scheitert Vosk vor allem an „thru“ ohne th. Andere Aussprachen in der Liste halfen nicht.
+- Vosk wartet dafür auf kürzere Pausen als üblich, eingestellt in `tools/fetch_vosk.sh`. Macht der Caller mitten im Call eine Pause, werden die Teile zusammengesetzt.
+- **Offen:** Vosk hört nur Calls und macht deshalb auch aus Ansagen welche: drei falsche in rund 90 Sekunden Gerede. Davon hatten zwei eine Sicherheit unter 80 %, eines 100 %. Eine Schwelle allein reicht also nicht.
+
 ## Was es schon gibt
 
 - **SquareDesk** (macOS): Musikplayer mit eingebautem Sd. Im aktuellen Quellcode ist keine Spracheingabe zu finden. Tänzer gleiten geradlinig zum Ziel.

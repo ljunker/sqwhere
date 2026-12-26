@@ -32,6 +32,32 @@ Das Programm wählt ein USB-Gerät von selbst aus und warnt, wenn keines da ist.
 Tonausgabe des Macs verändert es nicht, und es gibt den Eingang nirgends wieder
 aus. Die Aufnahmen liegen als WAV in `~/Music/sqwhere` (48 kHz, 16 Bit, mono).
 
+## Sprachtest
+
+Bevor die App zuhört, muss sich zeigen, welcher Spracherkenner deine Calls versteht.
+`sprachtest` spielt Aufnahmen beiden Kandidaten vor, Vosk und Apple. Im Hauptordner:
+
+```
+tools/fetch_vosk.sh
+(cd app && xcodegen generate && xcodebuild -project sqwhere.xcodeproj -scheme sprachtest -derivedDataPath ../build/sprachtest build)
+build/sprachtest/Build/Products/Debug/sprachtest ~/Music/sqwhere/*.wav
+```
+
+`fetch_vosk.sh` lädt einmalig 46 MB nach `build/vosk`. macOS lädt für Apples Erkenner
+eventuell ein eigenes Modell nach. Erkannt wird nur auf dem Mac, nichts wird verschickt.
+
+Zum Zählen der Treffer gehört neben `Name.wav` eine Datei `Name.txt` mit den gerufenen
+Calls der Reihe nach, durch Kommas oder Zeilen getrennt, in üblicher Schreibweise:
+
+```
+heads square thru 4, swing thru, boys run
+ferris wheel
+```
+
+Was das Programm nicht kennt, meldet es mit Zeilennummer. Mit `--wörter` zeigt es jedes
+gehörte Wort. Die Verzögerung von Apples Erkenner misst es nur mit `--echtzeit`. Neue
+Calls und Formulierungen kommen in `app/Speech/calls.txt`.
+
 ## Engine bauen und testen
 
 Voraussetzungen: CMake, ein C++17-Compiler und für den Vergleich mit dem
@@ -90,6 +116,9 @@ Alles andere gilt als Call.
 |---|---|
 | `app/Audio/` | Toneingang, Pegel und WAV-Dateien, ohne Oberfläche testbar |
 | `app/Recorder/` | Fenster des Aufnahmeprogramms |
+| `app/Speech/` | Call-Liste, Spracherkenner und Auswertung |
+| `app/Sprachtest/` | Das Kommandozeilenprogramm für den Sprachtest |
+| `tools/fetch_vosk.sh` | Lädt Vosk und sein Sprachmodell |
 | `app/project.yml` | Vorlage für das Xcode-Projekt |
 | `engine/include/sqwhere/engine.h` | Schnittstelle in C, für Swift direkt nutzbar |
 | `engine/tools/` | Das Kommandozeilenprogramm |
