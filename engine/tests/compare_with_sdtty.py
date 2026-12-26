@@ -48,6 +48,13 @@ crossfire|3/4 tag|explode the wave|explode and slide thru|ping pong circulate|pe
 single circle to a wave|grand swing thru|dixie grand|teacup chain|half sashay|1/2 sashay
 """.strip().replace("\n", "|").split("|")
 
+# The engine understands more wordings than sdtty. These are the same calls in
+# Sd's own spelling.
+SD_SPELLING = {
+    "all 8 circulate": "circulate",
+    "first couple go left, next couple go right": "first couple go left, next go right",
+}
+
 
 class Engine:
     def __init__(self, cli, database):
@@ -84,7 +91,7 @@ def sdtty_formations(sdtty, database, calls):
         start, first = first[:5] + " start", first[6:]
     else:
         start = "just as they are"
-    typed = [first, *rest]
+    typed = [SD_SPELLING.get(call, call) for call in (first, *rest)]
 
     # Sdtty only offers calls it expects in a formation. Like the engine, it
     # tries any other call after "allow modifications". Find out where needed.

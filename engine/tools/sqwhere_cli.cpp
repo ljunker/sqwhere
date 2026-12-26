@@ -3,13 +3,21 @@
 // Copyright (C) 2026 Lars Junker
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include <cstdio>
-#include <iostream>
-#include <string>
+#include <unistd.h>
 
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include <regex>
+#include <string>
+#include <vector>
+
+#include "drawing.h"
 #include "sqwhere/engine.h"
 
-static void print(const sq_result *r)
+// For programs. The tests rely on this format.
+static void print_fields(const sq_result *r)
 {
    static const char *const names[] = {
       "ok", "unknown", "incomplete", "illegal", "nothing-to-undo", "failed"};
@@ -27,25 +35,78 @@ static void print(const sq_result *r)
                   d.x, d.y, d.facing);
    }
    std::printf("\n");
-   std::fflush(stdout);
+}
+
+// For people.
+static void print_square(const sq_result *r, bool color, bool mental_image)
+{
+   std::printf("\n");
+   if (r->status == SQ_OK && r->candidate_count == 0) {
+      std::printf("%s\n", draw_square(*r, color, mental_image).c_str());
+      if (r->call_count) std::printf("%d: %s\n", r->call_count, r->last_call);
+      if (r->formation[0]) std::printf("Formation: %s\n", r->formation);
+      if (r->getout[0] && !mental_image) std::printf("Getout: %s\n", r->getout);
+      for (int i = 0; i < r->warning_count; i++) std::printf("Warning: %s\n", r->warnings[i]);
+      return;
+   }
+
+   // Nobody has moved, so the picture above is still right.
+   static const char *const problems[] = {
+      "", "I don't know this call.", "This call is incomplete.", "This call does not work here.",
+      "There is nothing to undo.", "The engine has failed."};
+   if (r->status != SQ_OK) std::printf("%s\n", problems[r->status]);
+   std::string message = r->message;
+   if (mental_image) {   // Sd likes to name someone: "Some people (2B, for example) ..."
+      static const std::regex example(" \\([1-4][BG], for example\\)");
+      message = std::regex_replace(message, example, "");
+   }
+   if (!message.empty()) std::printf("%s\n", message.c_str());
+   constexpr int kShown = 12;
+   for (int i = 0; i < std::min(r->candidate_count, kShown); i++)
+      std::printf("  %s\n", r->candidates[i]);
+   if (r->candidate_count > kShown) std::printf("  ...\n");
 }
 
 int main(int argc, char *argv[])
 {
-   const std::string level = argc == 3 ? argv[2] : "plus";
-   if (argc < 2 || argc > 3 || (level != "plus" && level != "mainstream")) {
+   bool square = false;
+   std::vector<std::string> args;
+   for (int i = 1; i < argc; i++) {
+      if (std::string(argv[i]) == "--square") square = true;
+      else args.push_back(argv[i]);
+   }
+   const std::string level = args.size() == 2 ? args[1] : "plus";
+   if (args.empty() || args.size() > 2 || (level != "plus" && level != "mainstream")) {
       std::fprintf(stderr,
-                   "usage: sqwhere-cli <sd_calls.dat> [mainstream|plus]\n"
-                   "Then type calls, or: undo, reset, state, ? <beginning of a call>\n");
+                   "usage: sqwhere-cli [--square] <sd_calls.dat> [mainstream|plus]\n"
+                   "Then type calls, or: undo, reset, state, ? <beginning of a call>\n"
+                   "--square draws the dancers instead of listing their positions. There,\n"
+                   "the command mental switches the mental image on and off.\n");
       return 2;
    }
 
    char error[500];
    sq_engine *engine = sq_engine_create(
-      argv[1], level == "plus" ? SQ_LEVEL_PLUS : SQ_LEVEL_MAINSTREAM, error, sizeof error);
+      args[0].c_str(), level == "plus" ? SQ_LEVEL_PLUS : SQ_LEVEL_MAINSTREAM, error, sizeof error);
    if (!engine) {
       std::fprintf(stderr, "%s\n", error);
       return 1;
+   }
+
+   const bool color = isatty(STDOUT_FILENO) && !std::getenv("NO_COLOR");
+   const bool prompt = square && isatty(STDIN_FILENO);
+   bool mental_image = false;
+   const auto print = [&](const sq_result *r) {
+      if (square) print_square(r, color, mental_image);
+      else print_fields(r);
+      if (prompt) std::printf(mental_image ? "\nmental> " : "\n> ");
+      std::fflush(stdout);
+   };
+
+   if (square) {
+      std::printf("Type a call, or: undo, reset, state, ? <beginning of a call>.\n"
+                  "mental switches the mental image on and off. Ctrl-D quits.\n");
+      print(sq_engine_state(engine));
    }
 
    std::string line;
@@ -53,9 +114,14 @@ int main(int argc, char *argv[])
       if (line == "undo") print(sq_engine_undo(engine));
       else if (line == "reset") print(sq_engine_reset(engine));
       else if (line == "state") print(sq_engine_state(engine));
+      else if (square && line == "mental") {
+         mental_image = !mental_image;
+         print(sq_engine_state(engine));
+      }
       else if (line.compare(0, 2, "? ") == 0) print(sq_engine_complete(engine, line.c_str() + 2));
       else print(sq_engine_call(engine, line.c_str()));
    }
+   if (prompt) std::printf("\n");
    sq_engine_destroy(engine);
    return 0;
 }

@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "drawing.h"
 #include "sqwhere/engine.h"
 
 static int failures = 0;
@@ -139,6 +140,68 @@ static void test_text_is_normalized(sq_engine *e)
    CHECK(sq_engine_call(e, "  Heads   SQUARE Thru\t4 ")->status == SQ_OK);
 }
 
+// Callers do not speak the way Sd spells. Both wordings must do the same.
+static void test_wordings(sq_engine *e)
+{
+   struct { std::vector<const char *> before; const char *spoken, *sd; } pairs[] = {
+      {{}, "heads square thru four", "heads square thru 4"},
+      {{}, "sides square through three", "sides square thru 3"},
+      {{}, "heads half square thru", "heads square thru 2"},
+      {{}, "four ladies chain", "all 4 ladies chain"},
+      {{}, "heads two ladies chain", "heads ladies chain"},
+      {{"heads square thru 4"}, "right & left thru", "right and left thru"},
+      {{"heads square thru 4"}, "square thru three quarters", "square thru 3"},
+      {{"heads square thru 4"}, "touch a quarter", "touch 1/4"},
+      {{"heads square thru 4"}, "dosado", "do-sa-do"},
+      {{"heads square thru 4"}, "step to an ocean wave", "step to a wave"},
+      {{"heads square thru 4"}, "split two, around one to a line",
+       "split the outsides, around 1 to a line"},
+      {{"heads square thru 4", "swing thru"}, "men run", "boys run"},
+      {{"heads square thru 4", "swing thru"}, "all the ladies trade", "girls trade"},
+      {{"heads square thru 4", "swing thru"}, "single hinge", "hinge"},
+      {{"heads square thru 4", "swing thru"}, "all eight circulate", "circulate"},
+      {{"heads square thru 4", "swing thru"}, "circulate two times", "circulate 2 times"},
+      {{"heads square thru 4", "swing thru"}, "swing thru double", "twice swing thru"},
+      {{"heads square thru 4", "swing thru"}, "boys circulate twice", "boys circulate 2 times"},
+      {{"heads square thru 4", "touch 1/4"}, "scoot back one and a half", "1-1/2 scoot back"},
+      {{"heads square thru 4", "swing thru", "boys run"}, "wheel & deal", "wheel and deal"},
+      {{"heads square thru 4", "slide thru"}, "flutterwheel", "flutter wheel"},
+      {{"heads square thru 4", "slide thru"}, "half sashay", "1/2 sashay"},
+      {{"heads square thru 4", "slide thru"}, "rollaway", "roll away"},
+      {{"heads square thru 4", "slide thru", "pass thru"}, "ends fold", "ends fold (and adjust)"},
+      {{"heads square thru 4", "slide thru", "pass thru"}, "half tag the line", "1/2 tag"},
+      {{"heads square thru 4", "slide thru", "pass thru", "wheel and deal", "double pass thru"},
+       "first couple left, next couple right", "first couple go left, next go right"},
+      {{"heads square thru 4", "slide thru", "pass thru", "wheel and deal", "double pass thru"},
+       "first couple go left, next couple go left",
+       "first couple go left, next go left, keep walking"},
+   };
+   for (const auto &pair : pairs) {
+      Snapshot after[2];
+      for (int i = 0; i < 2; i++) {
+         sq_engine_reset(e);
+         for (const char *call : pair.before) CHECK(sq_engine_call(e, call)->status == SQ_OK);
+         const char *call = i ? pair.sd : pair.spoken;
+         const sq_result *r = sq_engine_call(e, call);
+         if (r->status != SQ_OK) std::printf("  \"%s\" gave status %d\n", call, r->status);
+         CHECK(r->status == SQ_OK);
+         after[i] = snapshot(r);
+      }
+      if (!(after[0] == after[1])) std::printf("  \"%s\" differs\n", pair.spoken);
+      CHECK(after[0] == after[1]);
+   }
+
+   // Nothing may be guessed, whatever the wording.
+   sq_engine_reset(e);
+   CHECK(sq_engine_call(e, "heads square through")->status == SQ_INCOMPLETE_CALL);
+   CHECK(sq_engine_call(e, "ladies")->status == SQ_INCOMPLETE_CALL);
+   CHECK(sq_engine_call(e, "everybody")->status == SQ_UNKNOWN_CALL);
+   CHECK(sq_engine_call(e, "all")->status != SQ_OK);
+   CHECK(sq_engine_call(e, "&")->status != SQ_OK);
+   CHECK(sq_engine_call(e, "twice")->status != SQ_OK);
+   CHECK(sq_engine_state(e)->call_count == 0);
+}
+
 static bool offers(const sq_result *r, const std::string &call)
 {
    for (int i = 0; i < r->candidate_count; i++)
@@ -155,10 +218,43 @@ static void test_completions(sq_engine *e)
 
    sq_engine_call(e, "heads square thru 4");
    CHECK(offers(sq_engine_complete(e, "swing"), "swing thru"));
+   CHECK(offers(sq_engine_complete(e, "ladies tr"), "girls trade"));
    CHECK(offers(sq_engine_call(e, "square thru"), "square thru <N>"));
    CHECK(sq_engine_complete(e, "undo")->candidate_count == 0);
    CHECK(sq_engine_complete(e, "")->candidate_count == 50);
    CHECK(sq_engine_state(e)->call_count == 1);
+}
+
+static void test_drawing(sq_engine *e)
+{
+   const std::string home = draw_square(*sq_engine_reset(e), false);
+   CHECK(home ==
+         "                       (3↓)  [3↓]\n"
+         "\n\n"
+         "                 [4→]              (2←)\n"
+         "\n\n"
+         "                 (4→)              [2←]\n"
+         "\n\n"
+         "                       [1↑]  (1↑)\n"
+         "\n"
+         "                         Caller\n");
+   CHECK(draw_square(*sq_engine_state(e), true).find("\033[") != std::string::npos);
+
+   // Only boy 1 has a number, and only he has a color.
+   CHECK(draw_square(*sq_engine_state(e), false, true) ==
+         "                       ( ↓)  [ ↓]\n"
+         "\n\n"
+         "                 [ →]              ( ←)\n"
+         "\n\n"
+         "                 ( →)              [ ←]\n"
+         "\n\n"
+         "                       [1↑]  ( ↑)\n"
+         "\n"
+         "                         Caller\n");
+   const std::string mental = draw_square(*sq_engine_state(e), true, true);
+   CHECK(mental.find("\033[1;31m[1↑]\033[0m") != std::string::npos);
+   CHECK(mental.find("\033[") == mental.find("\033[1;31m[1↑]"));
+   CHECK(mental.find("\033[", mental.find("\033[0m") + 1) == std::string::npos);
 }
 
 static void test_level(sq_engine *e, bool plus)
@@ -192,7 +288,9 @@ int main(int argc, char *argv[])
    test_failures_change_nothing(e);
    test_failures_at_home(e);
    test_text_is_normalized(e);
+   test_wordings(e);
    test_completions(e);
+   test_drawing(e);
    test_level(e, plus);
    sq_engine_destroy(e);
 

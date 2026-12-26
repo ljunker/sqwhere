@@ -37,12 +37,12 @@ add_custom_target(sd_calls ALL DEPENDS ${SD_CALLS})
 
 # ---- Engine ----
 
-add_library(sqwhere_engine STATIC engine/src/engine.cpp)
+add_library(sqwhere_engine STATIC engine/src/engine.cpp engine/src/wording.cpp)
 target_include_directories(sqwhere_engine PUBLIC engine/include)
 target_link_libraries(sqwhere_engine PRIVATE sd Threads::Threads)
 target_compile_options(sqwhere_engine PRIVATE -Wall -Wextra)
 
-add_executable(sqwhere-cli engine/tools/sqwhere_cli.cpp)
+add_executable(sqwhere-cli engine/tools/sqwhere_cli.cpp engine/tools/drawing.cpp)
 target_link_libraries(sqwhere-cli PRIVATE sqwhere_engine)
 target_compile_options(sqwhere-cli PRIVATE -Wall -Wextra)
 
@@ -50,7 +50,8 @@ target_compile_options(sqwhere-cli PRIVATE -Wall -Wextra)
 
 include(CTest)
 if(BUILD_TESTING)
-  add_executable(engine_test engine/tests/engine_test.cpp)
+  add_executable(engine_test engine/tests/engine_test.cpp engine/tools/drawing.cpp)
+  target_include_directories(engine_test PRIVATE engine/tools)
   target_link_libraries(engine_test PRIVATE sqwhere_engine)
   add_test(NAME engine_plus COMMAND engine_test ${SD_CALLS} plus)
   add_test(NAME engine_mainstream COMMAND engine_test ${SD_CALLS} mainstream)

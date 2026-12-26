@@ -35,6 +35,27 @@ undo
 ? boys
 ```
 
+Mit `--square` zeichnet das Programm den Square, von oben gesehen und mit dem
+Caller unten. Boys stehen in eckigen, Girls in runden Klammern:
+
+```
+$ build/sqwhere-cli --square build/sd_calls.dat plus
+> heads square thru four
+
+                 [4→]  (3←)  [3→]  (2←)
+
+
+                 (4→)  [1←]  (1→)  [2←]
+
+                         Caller
+
+1: HEADS square thru 4
+```
+
+Der Befehl `mental` schaltet dort das Mental Image ein und wieder aus. Dann ist
+nur noch Boy 1 zu erkennen, von allen anderen sieht man bloß Geschlecht und
+Blickrichtung. Auch das Getout wird nicht verraten.
+
 `undo`, `reset` und `state` sind Befehle, `? boys` listet passende Calls auf.
 Alles andere gilt als Call.
 
@@ -43,7 +64,9 @@ Alles andere gilt als Call.
 | Pfad | Inhalt |
 |---|---|
 | `engine/include/sqwhere/engine.h` | Schnittstelle in C, für Swift direkt nutzbar |
+| `engine/tools/` | Das Kommandozeilenprogramm |
 | `engine/src/engine.cpp` | Anbindung an Sd |
+| `engine/src/wording.cpp` | Übersetzt übliche Formulierungen in Sds Schreibweise |
 | `engine/tests/` | Tests, darunter der Vergleich mit dem originalen `sdtty` |
 | `third_party/sd/` | Sd, unverändert |
 
@@ -54,6 +77,10 @@ Alles andere gilt als Call.
 - **Nur vollständige Calls.** Sd selbst nimmt auch eindeutige Anfänge wie
   „ferris“ an. Bei Spracheingabe würden so halb verstandene Wörter ausgeführt,
   deshalb meldet die Engine sie als unvollständig und nennt Vorschläge.
+- **Calls so, wie man sie sagt.** „square thru four“, „men run“, „single hinge“
+  oder „swing thru twice“ kennt Sd nicht. Die Engine übersetzt sie, ergänzt aber
+  nichts: „square thru“ ohne Zahl bleibt unvollständig.
+- **Ein Call pro Eingabe.** „Recycle, Sweep 1/4“ muss in zwei Schritten kommen.
 - **Fehler bewegen niemanden.** Nach einem unmöglichen oder unbekannten Call
   steht der Square unverändert.
 

@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "sd.h"
+#include "wording.h"
 
 extern int sdmain(int argc, char *argv[], iobase &ggg);
 extern Cstring menu_names[];   // In sdmain.cpp.
@@ -263,7 +264,7 @@ public:
          return submit_call();
       case Step::completing_at_home:
          m_outcome = Result();
-         m_outcome.candidates = completions(m_call_text, m_start_prefix);
+         m_outcome.candidates = completions(sd_wordings_of(m_call_text), m_start_prefix);
          return go_home();
       case Step::submitted:
          if (config_history_ptr == m_history_before + 1) {
@@ -308,7 +309,7 @@ public:
             return go_home();
          case Op::complete: {
             Result result;
-            result.candidates = completions(normalized(request.text), "");
+            result.candidates = completions(sd_wordings_of(request.text), "");
             answer(describe(std::move(result), false));
             break;
          }
@@ -392,14 +393,28 @@ private:
          (found.match.kind == ui_call_select || found.match.kind == ui_concept_select);
    }
 
-   std::vector<std::string> completions(const std::string &text, const std::string &prefix)
+   // Empty if the text is too long for Sd.
+   static std::vector<std::string> sd_wordings_of(const std::string &text)
+   {
+      std::vector<std::string> wordings;
+      if (text.size() < MAX_TEXT_LINE_LENGTH) wordings = sd_wordings(normalized(text));
+      wordings.erase(std::remove_if(wordings.begin(), wordings.end(), [](const std::string &wording) {
+                        return wording.size() >= MAX_TEXT_LINE_LENGTH; }),
+                     wordings.end());
+      return wordings;
+   }
+
+   // Lists the completions of the first wording that has any.
+   std::vector<std::string> completions(const std::vector<std::string> &wordings,
+                                        const std::string &prefix)
    {
       m_candidates.clear();
-      if (text.size() < MAX_TEXT_LINE_LENGTH) {
+      for (const std::string &wording : wordings) {
          m_listing = true;
          gg77->matcher_p->m_showing_has_stopped = false;
-         match(text, static_cast<int>(parse_state.call_list_to_use), true);
+         match(wording, static_cast<int>(parse_state.call_list_to_use), true);
          m_listing = false;
+         if (!m_candidates.empty()) break;
       }
       for (std::string &candidate : m_candidates) candidate.insert(0, prefix);
       return m_candidates;
@@ -410,14 +425,18 @@ private:
       m_history_before = config_history_ptr;
 
       const int here = static_cast<int>(parse_state.call_list_to_use);
-      const bool usable = !m_call_text.empty() && m_call_text.size() < MAX_TEXT_LINE_LENGTH;
+      std::vector<std::string> wordings;
+      if (!m_call_text.empty()) wordings = sd_wordings_of(m_call_text);
 
       // Sd's menu for this formation omits calls that cannot work. Trying those
       // anyway yields a proper explanation instead of "unknown call".
-      if (!usable || (!match_exactly(m_call_text, here) &&
-                      !match_exactly(m_call_text, static_cast<int>(call_list_any)))) {
+      const bool known = std::any_of(wordings.begin(), wordings.end(), [&](const std::string &wording) {
+         return match_exactly(wording, here) ||
+            match_exactly(wording, static_cast<int>(call_list_any));
+      });
+      if (!known) {
          Result outcome = failure(SQ_UNKNOWN_CALL);
-         if (usable) outcome.candidates = completions(m_call_text, m_start_prefix);
+         outcome.candidates = completions(wordings, m_start_prefix);
          if (!outcome.candidates.empty()) outcome.status = SQ_INCOMPLETE_CALL;
          return reject(std::move(outcome));
       }
