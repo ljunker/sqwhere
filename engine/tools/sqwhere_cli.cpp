@@ -80,8 +80,10 @@ int main(int argc, char *argv[])
       std::fprintf(stderr,
                    "usage: sqwhere-cli [--square] <sd_calls.dat> [mainstream|plus]\n"
                    "Then type calls, or: undo, reset, state, ? <beginning of a call>\n"
+                   "+ <calls> only lists the calls in a longer text.\n"
                    "--square draws the dancers instead of listing their positions. There,\n"
-                   "the command mental switches the mental image on and off.\n");
+                   "a line can have several calls, and the command mental switches the\n"
+                   "mental image on and off.\n");
       return 2;
    }
 
@@ -96,15 +98,37 @@ int main(int argc, char *argv[])
    const bool color = isatty(STDOUT_FILENO) && !std::getenv("NO_COLOR");
    const bool prompt = square && isatty(STDIN_FILENO);
    bool mental_image = false;
-   const auto print = [&](const sq_result *r) {
+   const auto show = [&](const sq_result *r) {
       if (square) print_square(r, color, mental_image);
       else print_fields(r);
+   };
+   const auto print = [&](const sq_result *r) {
+      show(r);
       if (prompt) std::printf(mental_image ? "\nmental> " : "\n> ");
       std::fflush(stdout);
    };
 
+   const auto dance_all = [&](const std::string &text) {
+      const sq_result *found = sq_engine_split(engine, text.c_str());
+      if (found->status != SQ_OK) {
+         // A single call may have a better explanation.
+         const sq_result *r = sq_engine_call(engine, text.c_str());
+         return print(r->status == SQ_UNKNOWN_CALL ? sq_engine_split(engine, text.c_str()) : r);
+      }
+      const std::vector<std::string> calls(found->candidates, found->candidates + found->candidate_count);
+      for (size_t i = 0; i < calls.size(); i++) {
+         const sq_result *r = sq_engine_call(engine, calls[i].c_str());
+         if (r->status == SQ_OK && i + 1 < calls.size()) {
+            show(r);
+            continue;
+         }
+         if (r->status != SQ_OK && calls.size() > 1) std::printf("\nStopped at: %s\n", calls[i].c_str());
+         return print(r);
+      }
+   };
+
    if (square) {
-      std::printf("Type a call, or: undo, reset, state, ? <beginning of a call>.\n"
+      std::printf("Type calls, or: undo, reset, state, ? <beginning of a call>.\n"
                   "mental switches the mental image on and off. Ctrl-D quits.\n");
       print(sq_engine_state(engine));
    }
@@ -119,6 +143,8 @@ int main(int argc, char *argv[])
          print(sq_engine_state(engine));
       }
       else if (line.compare(0, 2, "? ") == 0) print(sq_engine_complete(engine, line.c_str() + 2));
+      else if (line.compare(0, 2, "+ ") == 0) print(sq_engine_split(engine, line.c_str() + 2));
+      else if (square) dance_all(line);
       else print(sq_engine_call(engine, line.c_str()));
    }
    if (prompt) std::printf("\n");
