@@ -1,0 +1,4 @@
+# Sd bleibt bytegenau wie im Original (CRLF), damit Updates sauber vergleichbar sind.
+third_party/sd/*.cpp -text linguist-vendored
+third_party/sd/*.h   -text linguist-vendored
+third_party/sd/*.txt -text linguist-vendored
