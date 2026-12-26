@@ -138,10 +138,10 @@ Noch angenommen: Üben zuerst, Auftritt vor Publikum später.
 ## Nächste Schritte
 
 1. **Engine auf dem Mac bauen und testen.** Anleitung im [README](../README.md). Danach kann Phase 3 beginnen, die erste App.
-2. **Aufnahmen**, sobald sie da sind: 5 bis 10 Minuten vom Ausgang „Voice only“, während Musik läuft, dazu eine grobe Liste der gerufenen Calls. Damit startet Phase 1.
+2. **Aufnahmen** mit „sqwhere Aufnahme“ (siehe README): 5 bis 10 Minuten vom Ausgang „Voice only“, während Musik läuft, dazu eine grobe Liste der gerufenen Calls. Damit startet Phase 1.
 3. **Vor Phase 4** ist Phase 1 abgeschlossen und der Erkenner ausgewählt.
 
-Für den Anschluss an den Mac ist ein USB-Audiointerface mit Line-Eingang vorgesehen. Die Kopfhörerbuchse des MacBooks ist nicht für Line-Pegel gemacht.
+Den Anschluss an den Mac übernimmt ein Behringer Xenyx 302USB. Die Kopfhörerbuchse des MacBooks ist nicht für Line-Pegel gemacht.
 
 ## Quellen
 

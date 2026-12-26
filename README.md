@@ -7,7 +7,32 @@ Fertig ist bisher die Engine: Call als Text hinein, Positionen der acht Tänzer
 oder der Grund, warum der Call nicht geht, heraus. Darunter arbeitet
 [Sd](https://www.challengedance.org/sd/) von William B. Ackerman.
 
-## Bauen und testen
+## Stimme aufnehmen
+
+„sqwhere Aufnahme“ ist ein eigenes kleines Programm. Es nimmt deine Stimme vom
+Mischpult auf und ist die Vorstufe zum Mikrofoneingang der App. Voraussetzungen:
+macOS 27, Xcode und XcodeGen (`brew install xcodegen`). Im Ordner `app`:
+
+```
+xcodegen generate
+xcodebuild -project sqwhere.xcodeproj -scheme Aufnahme -derivedDataPath ../build/aufnahme build
+open "../build/aufnahme/Build/Products/Debug/sqwhere Aufnahme.app"
+```
+
+So kommt der Ton vom Ausgang „Voice only“ über ein Behringer Xenyx 302USB zum Mac:
+
+1. „Voice only“ der Anlage mit INPUT LINE am Xenyx verbinden, das Xenyx per USB
+   mit dem Mac.
+2. Am Xenyx LINE/USB FROM auf LINE IN und LINE/USB TO auf MAIN MIX stellen, beide
+   Tasten also oben. MIC ganz zu, MAIN MIX in die Mitte.
+3. Laut callen und LINE/USB aufdrehen, bis der Strich im grünen Bereich landet.
+4. Mit ⌘R aufnehmen und beenden.
+
+Das Programm wählt ein USB-Gerät von selbst aus und warnt, wenn keines da ist. Die
+Tonausgabe des Macs verändert es nicht, und es gibt den Eingang nirgends wieder
+aus. Die Aufnahmen liegen als WAV in `~/Music/sqwhere` (48 kHz, 16 Bit, mono).
+
+## Engine bauen und testen
 
 Voraussetzungen: CMake, ein C++17-Compiler und für den Vergleich mit dem
 Original Python 3. Auf dem Mac:
@@ -63,6 +88,9 @@ Alles andere gilt als Call.
 
 | Pfad | Inhalt |
 |---|---|
+| `app/Audio/` | Toneingang, Pegel und WAV-Dateien, ohne Oberfläche testbar |
+| `app/Recorder/` | Fenster des Aufnahmeprogramms |
+| `app/project.yml` | Vorlage für das Xcode-Projekt |
 | `engine/include/sqwhere/engine.h` | Schnittstelle in C, für Swift direkt nutzbar |
 | `engine/tools/` | Das Kommandozeilenprogramm |
 | `engine/src/engine.cpp` | Anbindung an Sd |

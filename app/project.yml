@@ -1,0 +1,62 @@
+# Input for XcodeGen. The generated Xcode project is not checked in.
+name: sqwhere
+options:
+  bundleIdPrefix: de.larsjunker
+  deploymentTarget:
+    macOS: "27.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    ARCHS: arm64
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+
+targets:
+  # Sound input for the recorder, later also for the speech recognition in the app.
+  SqwhereAudio:
+    type: library.static
+    platform: macOS
+    sources: [Audio]
+
+  Aufnahme:
+    type: application
+    platform: macOS
+    sources: [Recorder]
+    dependencies:
+      - target: SqwhereAudio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.larsjunker.sqwhere-aufnahme
+        PRODUCT_NAME: sqwhere Aufnahme
+    info:
+      path: Recorder-Info.plist   # Generated as well.
+      properties:
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        CFBundleDevelopmentRegion: de
+        CFBundleLocalizations: [de]
+        LSApplicationCategoryType: public.app-category.music
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: "© 2026 Lars Junker, GPL 3 oder später"
+        NSMicrophoneUsageDescription: Damit nimmst du deine Stimme vom Mischpult oder Mikrofon auf.
+
+  SqwhereAudioTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AudioTests]
+    dependencies:
+      - target: SqwhereAudio
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  Aufnahme:
+    build:
+      targets:
+        Aufnahme: all
+        SqwhereAudioTests: [test]
+    test:
+      targets: [SqwhereAudioTests]
