@@ -30,12 +30,14 @@ public struct AudioSource: Identifiable, Hashable, Sendable {
 
 /// A few milliseconds of sound.
 public struct AudioChunk: Sendable {
-    /// All channels mixed into one, from -1 to 1, with `AudioInput.sampleRate` samples per second.
+    /// All channels mixed into one, from -1 to 1.
     public let samples: [Float]
+    /// Samples per second. Always `AudioInput.sampleRate` on the Mac, up to the hardware on the iPad.
+    public let sampleRate: Int
     /// The loudest sample of every channel, before mixing.
     public let peaks: [Float]
 
-    public init(interleaved: [Float], channels: Int) {
+    public init(interleaved: [Float], channels: Int, sampleRate: Int = AudioInput.sampleRate) {
         precondition(channels > 0)
         var samples = [Float](repeating: 0, count: interleaved.count / channels)
         var peaks = [Float](repeating: 0, count: channels)
@@ -49,13 +51,17 @@ public struct AudioChunk: Sendable {
             samples[frame] = sum / Float(channels)
         }
         self.samples = samples
+        self.sampleRate = sampleRate
         self.peaks = peaks
     }
 }
 
+#if os(macOS)
 /// Listens to one source at a time. The Mac's sound output, and with it the music, is not touched.
 public final class AudioInput: NSObject, @unchecked Sendable {
     public static let sampleRate = 48_000
+    /// Posted when the sound breaks off, with the error under `AVCaptureSessionErrorKey`.
+    static let didFail = AVCaptureSession.runtimeErrorNotification
 
     public struct Failure: LocalizedError {
         let reason: String
@@ -135,3 +141,4 @@ extension AudioInput: AVCaptureAudioDataOutputSampleBufferDelegate {
         handler(AudioChunk(interleaved: interleaved, channels: Int(format.mChannelsPerFrame)))
     }
 }
+#endif

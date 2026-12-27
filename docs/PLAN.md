@@ -2,7 +2,7 @@
 
 Du callst ins Mikro, und auf dem Bildschirm tanzt ein virtueller Square mit. Zielplattform ist eine native macOS-App.
 
-Stand: Die Engine (Phase 2) ist fertig und besteht ihre Tests unter Linux und auf dem Mac. Die App (Phase 3) steht: Der Square tanzt eingetippte Calls mit den Animationen aus Taminations. Seit Dezember 2026 hört sie auch zu (Phase 4), mit Vosk.
+Stand: Die Engine (Phase 2) ist fertig und besteht ihre Tests unter Linux und auf dem Mac. Die App (Phase 3) steht: Der Square tanzt eingetippte Calls mit den Animationen aus Taminations. Seit Dezember 2026 hört sie auch zu (Phase 4), mit Vosk. Sie läuft auch auf dem iPad, dort mit dem eingebauten Mikrofon. Im iPad-Simulator versteht Vosk die echte Aufnahme genauso wie auf dem Mac, alle 27 Calls. Auf einem echten iPad ist sie noch nicht geprüft.
 
 ## Kurzfassung
 

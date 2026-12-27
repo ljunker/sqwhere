@@ -27,32 +27,55 @@ private struct Script: SpeechRecognizer {
     }
 }
 
-private let vosk = URL(filePath: #filePath).appending(path: "../../../build/vosk").standardizedFileURL
+private let build = URL(filePath: #filePath).appending(path: "../../../build").standardizedFileURL
+private let model = build.appending(path: "vosk/model")
+#if os(macOS)
+private let library = build.appending(path: "vosk/libvosk.dylib")
+#else
+private let library = build.appending(path: "vosk-ios/iphonesimulator/Vosk")
+#endif
 
-/// Reads English text aloud, as 16 bit samples for the recognizer.
-private func speak(_ text: String) throws -> AsyncStream<[Int16]> {
-    let url = URL.temporaryDirectory.appending(path: "\(UUID()).wav")
-    defer { try? FileManager.default.removeItem(at: url) }
-    let say = try Process.run(URL(filePath: "/usr/bin/say"),
-                              arguments: ["-v", "Samantha", "-o", url.path, "--data-format=LEF32@48000", text])
-    say.waitUntilExit()
-    let file = try AVAudioFile(forReading: url)
-    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)))
-    try file.read(into: buffer)
-    var samples = Array(UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
-    samples += [Float](repeating: 0, count: AudioInput.sampleRate)
+/// Tells when a sentence is complete.
+private final class SpeechEnd: NSObject, AVSpeechSynthesizerDelegate {
+    let (stream, more) = AsyncStream.makeStream(of: AudioChunk.self)
 
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { more.finish() }
+}
+
+/// Reads English sentences aloud with a pause after each, as 16 bit samples for the recognizer.
+@MainActor private func speak(_ sentences: String...) async throws -> AsyncStream<[Int16]> {
+    let voice = try #require(AVSpeechSynthesisVoice(language: "en-US"))
     // The same way as from the microphone.
     let pipe = SoundPipe(), sound = pipe.open()
-    for start in stride(from: 0, to: samples.count, by: 512) {
-        pipe.receive(AudioChunk(interleaved: Array(samples[start..<min(start + 512, samples.count)]), channels: 1))
+    let synthesizer = AVSpeechSynthesizer()
+    for sentence in sentences {
+        let utterance = AVSpeechUtterance(string: sentence)
+        utterance.voice = voice
+        let end = SpeechEnd(), more = end.more
+        synthesizer.delegate = end
+        synthesizer.write(utterance) { buffer in
+            guard let buffer = buffer as? AVAudioPCMBuffer else { return }
+            let count = Int(buffer.frameLength), rate = Int(buffer.format.sampleRate)
+            if let samples = buffer.floatChannelData?[0] {
+                more.yield(AudioChunk(interleaved: (0..<count).map { samples[$0] }, channels: 1, sampleRate: rate))
+            } else if let samples = buffer.int16ChannelData?[0] {
+                more.yield(AudioChunk(interleaved: (0..<count).map { Float(samples[$0]) / 32768 }, channels: 1, sampleRate: rate))
+            }
+        }
+        var rate = AudioInput.sampleRate
+        for await chunk in end.stream {
+            rate = chunk.sampleRate
+            pipe.receive(chunk)
+        }
+        pipe.receive(AudioChunk(interleaved: [Float](repeating: 0, count: rate), channels: 1, sampleRate: rate))
     }
     pipe.close()
+    withExtendedLifetime(synthesizer) {}   // It falls silent as soon as it is released.
     return sound
 }
 
 /// Everything that needs Sd is in one test, because a process can only have one engine.
-@MainActor @Test func dancesWhatIsCalled() async throws {
+@MainActor @Test(.timeLimit(.minutes(1))) func dancesWhatIsCalled() async throws {
     let bundle = Bundle(for: BundleMarker.self)
     let session = Session()
     session.start(calls: bundle.url(forResource: "sd_calls", withExtension: "dat"),
@@ -87,10 +110,11 @@ private func speak(_ text: String) throws -> AsyncStream<[Int16]> {
     await session.call("")   // Waits until the square is set up again.
     #expect(session.history.isEmpty)
 
-    guard FileManager.default.fileExists(atPath: vosk.path) else { return }   // See tools/fetch_vosk.sh
-    let recognizer = try VoskRecognizer(folder: vosk, calls: list)
-    try await voice.follow(speak("heads square through four. [[slnc 600]] step to a wave. [[slnc 600]] scoot back. [[slnc 600]] extend, to a right and left grand."),
-                           with: (recognizer, list))
+    // See tools/fetch_vosk.sh and tools/build_vosk_ios.sh
+    guard [library, model].allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else { return }
+    let recognizer = try VoskRecognizer(library: library, model: model, calls: list)
+    let sound = try await speak("heads square through four.", "step to a wave.", "scoot back.", "extend, to a right and left grand.")
+    try await voice.follow(sound, with: (recognizer, list))
     #expect(session.isHome)
     #expect(session.history.count == 5)
 }

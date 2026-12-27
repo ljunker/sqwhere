@@ -1,7 +1,7 @@
 # sqwhere
 
 Du callst ins Mikro, und auf dem Bildschirm tanzt ein virtueller Square mit.
-Eine macOS-App in Arbeit, siehe [Projektplan](docs/PLAN.md).
+Eine App für Mac und iPad in Arbeit, siehe [Projektplan](docs/PLAN.md).
 
 Du rufst die Calls oder tippst sie ein, und der Square tanzt sie mit den Animationen aus Taminations.
 Ob ein Call geht und wo die acht Tänzer danach stehen, entscheidet
@@ -58,7 +58,7 @@ Nachbarn an, die neben ihm stehen. So sind Waves und Lines leicht zu erkennen.
 
 ### Calls rufen
 
-Mit „Zuhören“ (⌘K) tanzt der Square, was du rufst. Erkannt wird nur auf dem Mac, nichts
+Mit „Zuhören“ (⌘K) tanzt der Square, was du rufst. Erkannt wird nur auf dem Gerät, nichts
 wird aufgenommen oder verschickt. Die App wählt ein USB-Gerät von selbst aus. Wie der Ton
 vom Mischpult zum Mac kommt, steht unter „Stimme aufnehmen“.
 
@@ -71,6 +71,30 @@ vom Mischpult zum Mac kommt, steht unter „Stimme aufnehmen“.
 - Vosk entscheidet in Pausen. Mehrere Calls in einem Atemzug tanzt der Square deshalb erst
   nach dem letzten.
 - Gehört wird nur, was in `app/Speech/calls.txt` steht.
+
+### Auf dem iPad
+
+Die App läuft auch auf dem iPad ab iPadOS 27, hochkant und quer. Statt der Tasten gibt es
+Knöpfe, und das Level steht direkt in der App. Beim Zuhören nimmt sie das Mikrofon des
+iPads, und der Bildschirm bleibt an.
+
+Eine fertige Vosk-Bibliothek für das iPad gibt es nicht. Dieses Skript lädt etwa 100 MB
+Quelltext und baut sie einmalig nach `build/vosk-ios`, das dauert ein paar Minuten:
+
+```
+tools/fetch_vosk.sh
+tools/build_vosk_ios.sh
+```
+
+Für ein echtes iPad braucht Xcode dein Team. Es kommt in die Datei `app/Local.xcconfig`,
+die nicht eingecheckt wird. Der Entwicklermodus des iPads muss an sein:
+
+```
+DEVELOPMENT_TEAM = ABCDE12345
+```
+
+Dann wie auf dem Mac `xcodegen generate`, in Xcode das iPad oder einen Simulator auswählen
+und starten.
 
 ## Stimme aufnehmen
 
@@ -199,6 +223,7 @@ Call. Mehrere Calls in einer Zeile tanzt das Programm nur mit `--square`.
 | `app/Voice/` | Verbindet Mikrofon, Spracherkenner und Square |
 | `app/Sprachtest/` | Das Kommandozeilenprogramm für den Sprachtest |
 | `tools/fetch_vosk.sh` | Lädt Vosk und sein Sprachmodell |
+| `tools/build_vosk_ios.sh`, `tools/vosk-ios/` | Baut Vosk für das iPad |
 | `app/project.yml` | Vorlage für das Xcode-Projekt |
 | `engine/include/sqwhere/engine.h` | Schnittstelle in C, für Swift direkt nutzbar |
 | `engine/tools/` | Das Kommandozeilenprogramm |

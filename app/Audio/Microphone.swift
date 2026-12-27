@@ -74,7 +74,7 @@ public final class Microphone {
                 MainActor.assumeIsolated { self?.updateSources() }
             }
         }
-        NotificationCenter.default.addObserver(forName: AVCaptureSession.runtimeErrorNotification, object: nil,
+        NotificationCenter.default.addObserver(forName: AudioInput.didFail, object: nil,
                                                queue: .main) { [weak self] notification in
             let error = notification.userInfo?[AVCaptureSessionErrorKey] as? Error
             let reason = error?.localizedDescription ?? "Unbekannter Fehler"

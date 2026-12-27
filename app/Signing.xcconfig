@@ -1,0 +1,3 @@
+// To run the app on an iPad, put your team into Local.xcconfig, which is not checked in:
+// DEVELOPMENT_TEAM = ABCDE12345
+#include? "Local.xcconfig"

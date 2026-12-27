@@ -3,15 +3,15 @@
 
 @preconcurrency import AVFoundation
 
-/// Turns the sound of `AudioInput` into what a speech recognizer expects: fewer samples per
+/// Turns the sound of the microphone into what a speech recognizer expects: fewer samples per
 /// second, 16 bits. Takes one chunk after the other and remembers what is needed in between.
 public final class Downsampler {
     private let converter: AVAudioConverter
     private let ratio: Double
 
-    public init(sampleRate: Int) {
-        let from = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(AudioInput.sampleRate), channels: 1, interleaved: false)!
-        let to = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(sampleRate), channels: 1, interleaved: false)!
+    public init(from inputRate: Int = AudioInput.sampleRate, to outputRate: Int) {
+        let from = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: Double(inputRate), channels: 1, interleaved: false)!
+        let to = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: Double(outputRate), channels: 1, interleaved: false)!
         converter = AVAudioConverter(from: from, to: to)!
         // Otherwise, tones too high for the new rate come back as lower ones.
         converter.sampleRateConverterQuality = AVAudioQuality.max.rawValue

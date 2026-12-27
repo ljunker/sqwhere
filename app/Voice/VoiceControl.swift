@@ -123,7 +123,7 @@ public final class VoiceControl {
 /// Brings the sound from the audio queue to the recognizer.
 final class SoundPipe: @unchecked Sendable {
     private let lock = NSLock()
-    private var downsampler = Downsampler(sampleRate: speechSampleRate)
+    private var downsampler: (inputRate: Int, Downsampler)?
     private var waiting: [Int16] = []
     private var end: AsyncStream<[Int16]>.Continuation?
 
@@ -133,7 +133,7 @@ final class SoundPipe: @unchecked Sendable {
             end?.finish()
             end = continuation
             waiting = []
-            downsampler = Downsampler(sampleRate: speechSampleRate)
+            downsampler = nil
         }
         return stream
     }
@@ -148,7 +148,11 @@ final class SoundPipe: @unchecked Sendable {
     func receive(_ chunk: AudioChunk) {
         lock.withLock {
             guard let end else { return }
-            waiting += downsampler.convert(chunk.samples)
+            // The rate may change when a headset is plugged in.
+            if downsampler?.inputRate != chunk.sampleRate {
+                downsampler = (chunk.sampleRate, Downsampler(from: chunk.sampleRate, to: speechSampleRate))
+            }
+            waiting += downsampler!.1.convert(chunk.samples)
             // In pieces of 50 ms, the same as the speech test.
             guard waiting.count >= speechSampleRate / 20 else { return }
             end.yield(waiting)
