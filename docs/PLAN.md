@@ -39,7 +39,7 @@ Einschränkungen: Die Call-Liste hatte nur rund 50 Einträge. Die deutsche Stimm
 
 ### Zweite Messung mit dem Sprachtest
 
-Dezember 2026, mit `sprachtest` (siehe README) und der vollen Call-Liste. 44 Calls, fünf synthetische Stimmen, keine Musik:
+Dezember 2026, mit [`sprachtest`](aufnahme.md) und der vollen Call-Liste. 44 Calls, fünf synthetische Stimmen, keine Musik:
 
 | | Vosk | Apple mit eigenem Sprachmodell |
 |---|---|---|
@@ -173,7 +173,7 @@ Noch angenommen: Üben zuerst, Auftritt vor Publikum später.
 
 ## Nächste Schritte
 
-1. **Test an der Anlage:** mit „Voice only“ und laufender Musik callen, dazu eine Aufnahme von 5 bis 10 Minuten mit „sqwhere Aufnahme“ (siehe README) und eine grobe Liste der gerufenen Calls.
+1. **Test an der Anlage:** mit „Voice only“ und laufender Musik callen, dazu eine Aufnahme von 5 bis 10 Minuten mit [„sqwhere Aufnahme“](aufnahme.md) und eine grobe Liste der gerufenen Calls.
 2. **Verzögerung** bei Calls ohne Pause verkürzen: Vosk liefert schon Zwischenstände, die App wartet noch auf die Pause.
 3. **Ansagen:** verhindern, dass aus normalem Reden Calls werden.
 4. **Phase 5:** Die Animationen und Handhaltungen aus Taminations sind drin. Es fehlt noch der Takt der Musik.
