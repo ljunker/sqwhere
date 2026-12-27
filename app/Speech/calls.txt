@@ -1,0 +1,170 @@
+# What the speech recognition listens for, as it is spoken: numbers in words,
+# "through" instead of "thru". One call per line.
+#
+#   (a|b)   one of these
+#   (a|)    a or nothing
+#   {who}   one of the words defined by "who ="
+#   a => b  a is spoken, b is what Sd calls it
+#
+# Calls above the line [commands] are understood by the engine, a test makes sure of that.
+# Commands are for the app. Those below [other] are heard as well, so that they are not
+# mistaken for something else.
+
+who = boys|girls|men|ladies|centers|ends|heads|sides|leads|trailers
+gender = boys|girls|men|ladies
+part = boys|girls|men|ladies|centers|ends
+
+# Basic
+({who}|) pass through
+(heads|sides|centers|) half sashay
+roll away
+{part} (roll away|half sashay)
+(heads|sides|) roll away
+(everybody|{who}|) u turn back
+(everybody|) backtrack => u turn back
+(heads|sides) separate around one to a line
+split two around one to a line
+split the outsides around one to a line
+(two|four) ladies chain
+four ladies chain three quarters
+(heads|sides) ladies chain
+(heads|sides|) lead (right|left)
+veer (left|right)
+bend the line
+({part}|) (circulate|circulate twice)
+(all eight|couples|box|split|single file) circulate
+(couples|all eight) circulate twice
+(heads|sides|centers|) right and left through
+(heads|sides|centers|ends|) star through
+(heads|sides|centers|) double pass through
+first couple left next couple right
+first couple right next couple left
+first couple go left next couple go right
+first couple go right next couple go left
+({gender}|heads|sides|) california twirl
+({who}|) square through (two|three|four|three quarters)
+({who}|) left square through (two|three|four)
+half square through
+({who}|) (dive through|wheel around)
+{part} trade
+{part} trade twice
+(couples|partner) trade
+{who} (box the gnat|partner trade)
+(box the gnat|trade|trade by)
+(step|heads step|sides step) to (a|an ocean) wave
+(centers|heads|sides|) (left|) swing through
+{part} (run|cross run)
+{part} run (right|left)
+{part} (fold|cross fold)
+(heads|sides|centers|) pass the ocean
+extend
+step through
+({who}|) face (in|out|left|right)
+wheel and deal
+(centers|) (wheel and deal|bend the line)
+zoom
+(centers|) (zoom|sweep a quarter)
+(heads|sides|) (flutter wheel|reverse flutter wheel)
+sweep (one|a) quarter
+(heads|sides|centers|) (left|) touch a quarter
+ferris wheel
+
+# Mainstream
+cloverleaf
+{part} cloverleaf
+(centers|) turn through
+eight chain (one|two|three|four|five|six|seven|eight)
+pass to the center
+(centers|) spin the top
+centers in
+centers in cast off three quarters
+cast off three quarters
+{part} cast off three quarters
+(centers|) walk and dodge
+(boys walk girls|men walk ladies) dodge => boys walk others dodge
+(girls walk boys|ladies walk men) dodge => girls walk others dodge
+(centers|heads|sides|) slide through
+(heads|sides|) dixie style to a wave
+dixie style to an ocean wave => dixie style to a wave
+spin chain through
+tag the line
+tag the line (in|out|left|right)
+(half|three quarter|three quarters) tag
+(half|three quarter|three quarters) tag the line
+(centers|) scoot back
+(centers|) scoot back twice
+(single|couples|) hinge
+(centers|) recycle
+
+# Plus
+acey deucey
+acey deucey twice
+ping pong circulate
+load the boat
+(heads|sides|centers) load the boat
+peel off
+(linear cycle|coordinate)
+spin chain the gears
+spin chain and exchange the gears
+track two
+follow your neighbor
+follow your neighbor and spread
+(centers|) (fan the top|peel the top)
+explode the wave
+explode and (right and left through|star through|square through four|slide through|pass through|touch a quarter|load the boat|pass the ocean)
+relay the deucey
+(diamond circulate|flip the diamond|cut the diamond)
+single circle to a wave
+single circle to an ocean wave => single circle to a wave
+trade the wave
+grand swing through
+crossfire
+all eight spin the top
+({who}|) chase right
+dixie grand
+
+# Endings of other calls
+(pass through|touch a quarter|star through|slide through|half sashay|couples trade|partner trade|scoot back|recycle|wheel and deal|walk and dodge|single hinge|hinge|bend the line|ferris wheel|tag the line|linear cycle|square through three|square through four|boys trade|girls trade|centers trade|cast off three quarters|follow your neighbor|follow your neighbor and spread|veer left|veer right|flutter wheel|turn through) and roll
+(wheel and deal|ferris wheel|recycle) and spread
+(wheel and deal|ferris wheel|recycle|flutter wheel|reverse flutter wheel) and sweep a quarter
+
+# The way home
+(everybody|) allemande left => left allemande
+left allemande
+right and left grand
+to a right and left grand => right and left grand
+# This is what "to a right 'n left grand" sounds like when called quickly.
+around left grand => right and left grand
+(everybody|) promenade => promenade home
+promenade home
+
+[commands]
+square your sets
+
+[other]
+(all four|) (ladies|) teacup chain
+(heads|sides|) separate around (one|two)
+(join hands|) circle (left|right)
+(circle|) (left|right) halfway
+(allemande|) thar
+(wrong way|) grand
+grand square
+weave the ring
+promenade (halfway|single file|three quarters)
+(heads|sides) promenade halfway
+swing your partner
+swing your corner
+(everybody|) do sa do
+do sa do your (corner|partner)
+bow to your (partner|corner)
+(heads|sides|) forward and back
+up to the middle and back
+walk around your corner
+see saw your partner
+(right|left) hand star
+star (left|right)
+slip the clutch
+shoot the star
+do paso
+you're home
+thank you

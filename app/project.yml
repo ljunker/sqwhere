@@ -50,8 +50,14 @@ targets:
         path: ../third_party/taminations
         type: folder
         buildPhase: resources
+      - &callList
+        path: Speech/calls.txt
+        buildPhase: resources
     dependencies:
       - target: SqwhereCore
+      - target: SqwhereAudio
+      - target: SqwhereSpeech
+      - target: SqwhereVoice
     info:
       path: Info.plist   # Generated as well.
       properties:
@@ -62,8 +68,21 @@ targets:
         LSApplicationCategoryType: public.app-category.music
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSHumanReadableCopyright: "© 2026 Lars Junker, GPL 3 oder später"
-    postBuildScripts: &callDatabase
-      - name: Copy the call database
+        NSMicrophoneUsageDescription: Damit hört die App deine Calls und lässt den Square tanzen.
+    postBuildScripts:
+      - name: Copy Vosk
+        basedOnDependencyAnalysis: false
+        script: |
+          source="$SRCROOT/../build/vosk"
+          target="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/vosk"
+          if [ ! -d "$source" ]; then
+            echo "warning: Without Vosk, the app cannot listen. Get it with: tools/fetch_vosk.sh"
+            exit 0
+          fi
+          mkdir -p "$target"
+          rsync -a --delete "$source/" "$target/"
+      - &callDatabase
+        name: Copy the call database
         inputFiles: [$(ENGINE_BUILD_DIR)/sd_calls.dat]
         outputFiles: [$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/sd_calls.dat]
         script: |
@@ -83,13 +102,134 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-    postBuildScripts: *callDatabase
+    postBuildScripts: [*callDatabase]
+
+  # Sound input for the recorder and for the app.
+  SqwhereAudio:
+    type: library.static
+    platform: macOS
+    sources: [Audio]
+
+  Aufnahme:
+    type: application
+    platform: macOS
+    sources: [Recorder]
+    dependencies:
+      - target: SqwhereAudio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.larsjunker.sqwhere-aufnahme
+        PRODUCT_NAME: sqwhere Aufnahme
+    info:
+      path: Recorder-Info.plist   # Generated as well.
+      properties:
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        CFBundleDevelopmentRegion: de
+        CFBundleLocalizations: [de]
+        LSApplicationCategoryType: public.app-category.music
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        NSHumanReadableCopyright: "© 2026 Lars Junker, GPL 3 oder später"
+        NSMicrophoneUsageDescription: Damit nimmst du deine Stimme vom Mischpult oder Mikrofon auf.
+
+  SqwhereAudioTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [AudioTests]
+    dependencies:
+      - target: SqwhereAudio
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+  # Speech recognition.
+  SqwhereSpeech:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: Speech
+        excludes: [calls.txt]
+
+  # Lets the square dance to what the microphone hears.
+  SqwhereVoice:
+    type: library.static
+    platform: macOS
+    sources: [Voice]
+    dependencies:
+      - target: SqwhereCore
+      - target: SqwhereAudio
+      - target: SqwhereSpeech
+
+  SqwhereVoiceTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - VoiceTests
+      - *callList
+      - *animations
+    dependencies:
+      - target: SqwhereCore
+      - target: SqwhereAudio
+      - target: SqwhereSpeech
+      - target: SqwhereVoice
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    postBuildScripts: [*callDatabase]
+
+  # Compares the recognizers with recordings.
+  sprachtest:
+    type: tool
+    platform: macOS
+    sources: [Sprachtest]
+    dependencies:
+      - target: SqwhereSpeech
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.larsjunker.sprachtest
+    postBuildScripts:
+      - name: Copy the call list
+        inputFiles: [$(SRCROOT)/Speech/calls.txt]
+        outputFiles: [$(BUILT_PRODUCTS_DIR)/calls.txt]
+        script: cp "$SCRIPT_INPUT_FILE_0" "$SCRIPT_OUTPUT_FILE_0"
+
+  SqwhereSpeechTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - SpeechTests
+      - path: Speech/calls.txt
+        buildPhase: resources
+    dependencies:
+      - target: SqwhereSpeech
+      - target: SqwhereCore   # Only to ask Sd whether it knows the calls.
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+    postBuildScripts: [*callDatabase]
 
 schemes:
+  sprachtest:
+    build:
+      targets:
+        sprachtest: all
+        SqwhereSpeechTests: [test]
+    test:
+      targets: [SqwhereSpeechTests]
+  Aufnahme:
+    build:
+      targets:
+        Aufnahme: all
+        SqwhereAudioTests: [test]
+    test:
+      targets: [SqwhereAudioTests]
   sqwhere:
     build:
       targets:
         sqwhere: all
         SqwhereCoreTests: [test]
+        SqwhereAudioTests: [test]
+        SqwhereSpeechTests: [test]
+        SqwhereVoiceTests: [test]
     test:
-      targets: [SqwhereCoreTests]
+      targets: [SqwhereCoreTests, SqwhereAudioTests, SqwhereSpeechTests, SqwhereVoiceTests]

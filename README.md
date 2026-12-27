@@ -3,7 +3,7 @@
 Du callst ins Mikro, und auf dem Bildschirm tanzt ein virtueller Square mit.
 Eine macOS-App in Arbeit, siehe [Projektplan](docs/PLAN.md).
 
-Bisher tippst du die Calls ein, und der Square tanzt sie mit den Animationen aus Taminations.
+Du rufst die Calls oder tippst sie ein, und der Square tanzt sie mit den Animationen aus Taminations.
 Ob ein Call geht und wo die acht Tänzer danach stehen, entscheidet
 [Sd](https://www.challengedance.org/sd/) von William B. Ackerman.
 
@@ -13,10 +13,14 @@ Voraussetzungen: macOS 27, Xcode, CMake und XcodeGen.
 
 ```
 brew install cmake xcodegen
+tools/fetch_vosk.sh
 cd app
 xcodegen generate
 open sqwhere.xcodeproj
 ```
+
+`fetch_vosk.sh` lädt einmalig 46 MB für die Spracherkennung nach `build/vosk`. Ohne
+sie läuft die App auch, hört aber nicht zu.
 
 Dann in Xcode starten (⌘R). Die Engine baut Xcode über CMake mit. Die Tests
 laufen mit ⌘U oder im Terminal:
@@ -32,6 +36,7 @@ Bedienung:
 | Eingabe | Call tanzen |
 | ↓ ↑, dann Eingabe | Vorschlag auswählen |
 | Tab | Vorschlag ins Eingabefeld übernehmen |
+| ⌘K | zuhören: Calls vom Mikrofon oder Mischpult tanzen |
 | ⌘Z | letzten Call zurücknehmen |
 | ⌘R | neu aufstellen |
 | ⌘L | Laufwege zeigen oder sofort die Endstellung |
@@ -50,6 +55,74 @@ genau dorthin bringt, wo Sd sie sieht. Für wenige Calls gibt es keine, etwa
 Gefasste Hände sind als Arme mit einem Punkt in der Mitte zu sehen. Wer beim Tanzen
 welche Hand bereit hat, steht in Taminations. Stehen alle still, fasst jeder die
 Nachbarn an, die neben ihm stehen. So sind Waves und Lines leicht zu erkennen.
+
+### Calls rufen
+
+Mit „Zuhören“ (⌘K) tanzt der Square, was du rufst. Erkannt wird nur auf dem Mac, nichts
+wird aufgenommen oder verschickt. Die App wählt ein USB-Gerät von selbst aus. Wie der Ton
+vom Mischpult zum Mac kommt, steht unter „Stimme aufnehmen“.
+
+- Unter der Pegelanzeige steht der letzte gehörte Call und wie sicher er erkannt wurde.
+  Unter 60 % tanzt niemand.
+- Geht ein Call in der Aufstellung nicht, bleiben alle stehen, und die App sagt warum.
+- „Left allemande“, „right and left grand“ und „promenade home“ bringen alle nach Hause,
+  wenn es passt. Der nächste Call beginnt eine neue Sequenz.
+- „Square your sets“ stellt den Square neu auf.
+- Vosk entscheidet in Pausen. Mehrere Calls in einem Atemzug tanzt der Square deshalb erst
+  nach dem letzten.
+- Gehört wird nur, was in `app/Speech/calls.txt` steht.
+
+## Stimme aufnehmen
+
+„sqwhere Aufnahme“ ist ein eigenes kleines Programm. Es nimmt deine Stimme vom
+Mischpult auf, etwa um die Spracherkennung zu prüfen. Eingerichtet wird
+es wie die App, nur mit einem anderen Schema: In Xcode „Aufnahme“ auswählen und
+starten (⌘R), oder im Terminal im Ordner `app`:
+
+```
+xcodegen generate
+xcodebuild -project sqwhere.xcodeproj -scheme Aufnahme -derivedDataPath ../build/aufnahme build
+open "../build/aufnahme/Build/Products/Debug/sqwhere Aufnahme.app"
+```
+
+So kommt der Ton vom Ausgang „Voice only“ über ein Behringer Xenyx 302USB zum Mac:
+
+1. „Voice only“ der Anlage mit INPUT LINE am Xenyx verbinden, das Xenyx per USB
+   mit dem Mac.
+2. Am Xenyx LINE/USB FROM auf LINE IN und LINE/USB TO auf MAIN MIX stellen, beide
+   Tasten also oben. MIC ganz zu, MAIN MIX in die Mitte.
+3. Laut callen und LINE/USB aufdrehen, bis der Strich im grünen Bereich landet.
+4. Mit ⌘R aufnehmen und beenden.
+
+Das Programm wählt ein USB-Gerät von selbst aus und warnt, wenn keines da ist. Die
+Tonausgabe des Macs verändert es nicht, und es gibt den Eingang nirgends wieder
+aus. Die Aufnahmen liegen als WAV in `~/Music/sqwhere` (48 kHz, 16 Bit, mono).
+
+## Sprachtest
+
+`sprachtest` zeigt an Aufnahmen, wie gut deine Calls verstanden werden. Es spielt sie Vosk
+vor, das auch in der App steckt, und zum Vergleich Apples Erkenner. Im Hauptordner:
+
+```
+tools/fetch_vosk.sh
+(cd app && xcodegen generate && xcodebuild -project sqwhere.xcodeproj -scheme sprachtest -derivedDataPath ../build/sprachtest build)
+build/sprachtest/Build/Products/Debug/sprachtest ~/Music/sqwhere/*.wav
+```
+
+`fetch_vosk.sh` lädt einmalig 46 MB nach `build/vosk`. macOS lädt für Apples Erkenner
+eventuell ein eigenes Modell nach. Erkannt wird nur auf dem Mac, nichts wird verschickt.
+
+Zum Zählen der Treffer gehört neben `Name.wav` eine Datei `Name.txt` mit den gerufenen
+Calls der Reihe nach, durch Kommas oder Zeilen getrennt, in üblicher Schreibweise:
+
+```
+heads square thru 4, swing thru, boys run
+ferris wheel
+```
+
+Was das Programm nicht kennt, meldet es mit Zeilennummer. Mit `--wörter` zeigt es jedes
+gehörte Wort. Die Verzögerung von Apples Erkenner misst es nur mit `--echtzeit`. Neue
+Calls und Formulierungen kommen in `app/Speech/calls.txt`.
 
 ## Engine bauen und testen
 
@@ -120,6 +193,12 @@ Call. Mehrere Calls in einer Zeile tanzt das Programm nur mit `--square`.
 |---|---|
 | `app/App/` | Fenster und Zeichnung des Squares, SwiftUI |
 | `app/Core/` | Wege, Warteschlange und Anbindung der Engine, ohne Oberfläche testbar |
+| `app/Audio/` | Toneingang, Pegel und WAV-Dateien, ohne Oberfläche testbar |
+| `app/Recorder/` | Fenster des Aufnahmeprogramms |
+| `app/Speech/` | Call-Liste, Spracherkenner und Auswertung |
+| `app/Voice/` | Verbindet Mikrofon, Spracherkenner und Square |
+| `app/Sprachtest/` | Das Kommandozeilenprogramm für den Sprachtest |
+| `tools/fetch_vosk.sh` | Lädt Vosk und sein Sprachmodell |
 | `app/project.yml` | Vorlage für das Xcode-Projekt |
 | `engine/include/sqwhere/engine.h` | Schnittstelle in C, für Swift direkt nutzbar |
 | `engine/tools/` | Das Kommandozeilenprogramm |

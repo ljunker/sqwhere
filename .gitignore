@@ -3,3 +3,4 @@
 __pycache__/
 /app/*.xcodeproj/
 /app/Info.plist
+/app/Recorder-Info.plist

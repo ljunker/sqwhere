@@ -2,14 +2,14 @@
 
 Du callst ins Mikro, und auf dem Bildschirm tanzt ein virtueller Square mit. Zielplattform ist eine native macOS-App.
 
-Stand: Die Engine (Phase 2) ist fertig und besteht ihre Tests unter Linux und auf dem Mac. Die erste App (Phase 3) steht: Calls eintippen, der Square tanzt sie mit den Animationen aus Taminations.
+Stand: Die Engine (Phase 2) ist fertig und besteht ihre Tests unter Linux und auf dem Mac. Die App (Phase 3) steht: Der Square tanzt eingetippte Calls mit den Animationen aus Taminations. Seit Dezember 2026 hört sie auch zu (Phase 4), mit Vosk.
 
 ## Kurzfassung
 
 - **Engine:** Sd entscheidet, ob ein Call legal ist und wo die acht Tänzer danach stehen.
 - **Bewegung:** Sd kennt nur Anfangs- und Endpositionen, keine Wege. Die Wege kommen aus den Animationsdaten von Taminations. Wo eine passende Animation fehlt, wird ein einfacher Weg berechnet.
 - **Sprache:** offline auf dem Mac, mit einem Erkenner, der nur Square-Dance-Calls kennt. Freies Diktat ist unbrauchbar (Messung unten).
-- **Größtes Risiko:** die Spracherkennung mit echter Stimme und Musik. Sie wird geprüft, sobald Aufnahmen da sind, und auf jeden Fall vor dem Anschluss des Mikrofons. Der Ausgang „Voice only“ senkt das Risiko.
+- **Größtes Risiko:** die Spracherkennung mit echter Stimme und Musik. Eine erste Messung ist gut (dritte Messung unten), der Test an der Anlage steht noch aus. Der Ausgang „Voice only“ senkt das Risiko.
 
 ## Was geprüft wurde
 
@@ -36,6 +36,42 @@ Stand: Die Engine (Phase 2) ist fertig und besteht ihre Tests unter Linux und au
 Einschränkungen: Die Call-Liste hatte nur rund 50 Einträge. Die deutsche Stimme liest Englisch nach deutschen Regeln und ist damit deutlich schlechter als ein deutscher Caller. Die Zahlen zeigen, dass die feste Liste nötig ist. Sie sagen nichts darüber, wie gut es mit echter Stimme und Musik läuft.
 
 „Acey Deucey“ scheiterte bei beiden englischen Stimmen und braucht eine eigene Aussprache.
+
+### Zweite Messung mit dem Sprachtest
+
+Dezember 2026, mit `sprachtest` (siehe README) und der vollen Call-Liste. 44 Calls, fünf synthetische Stimmen, keine Musik:
+
+| | Vosk | Apple mit eigenem Sprachmodell |
+|---|---|---|
+| Richtig, alle Stimmen | 207 von 220 (94 %) | 122 von 220 (55 %) |
+| davon vier englische Stimmen | 175 von 176 | 113 von 176 |
+| davon deutsche Stimme | 32 von 44 | 9 von 44 |
+| Falscher Call | 1 | 7 |
+| Verzögerung, Median | 0,49 s | 2,0 s (nur 12 Calls gemessen) |
+
+- Vosk liegt klar vorn. Die Entscheidung fällt trotzdem erst mit echten Aufnahmen.
+- Bei der deutschen Stimme scheitert Vosk vor allem an „thru“ ohne th. Andere Aussprachen in der Liste halfen nicht.
+- Vosk wartet dafür auf kürzere Pausen als üblich, eingestellt in `tools/fetch_vosk.sh`. Macht der Caller mitten im Call eine Pause, werden die Teile zusammengesetzt.
+- **Offen:** Vosk hört nur Calls und macht deshalb auch aus Ansagen welche: drei falsche in rund 90 Sekunden Gerede. Davon hatten zwei eine Sicherheit unter 80 %, eines 100 %. Eine Schwelle allein reicht also nicht.
+
+### Dritte Messung mit echter Stimme
+
+Dezember 2026, eine Aufnahme von 47 Sekunden mit drei Sequenzen, ohne Musik aufgenommen. Vosk verstand alle 24 Calls, nachdem zwei fehlende in die Liste kamen, Apple rund die Hälfte.
+
+Dann mit Musik, digital in mehreren Lautstärken unter dieselbe Aufnahme gemischt. Je Zeile 144 Calls für Vosk und 48 für Apple:
+
+| Musik unter der Stimme | Vosk richtig | Vosk falsch | Apple richtig |
+|---|---|---|---|
+| 20 dB leiser | 99 % | 0 % | 54 % |
+| 15 dB leiser | 99 % | 1 % | 48 % |
+| 10 dB leiser | 91 % | 5 % | 35 % |
+| 5 dB leiser | 52 % | 11 % | 8 % |
+| gleich laut | 3 % | 3 % | 0 % |
+
+- Damit ist die Wahl auf Vosk gefallen.
+- Musik allein ergab in knapp fünf Minuten keinen einzigen Call.
+- Richtige Calls lagen bis 10 dB fast immer über 60 % Sicherheit. Darunter tanzt in der App niemand.
+- **Offen:** eine Aufnahme an der Anlage, mit Hall, echter Musik und Ansagen. Die Verzögerung liegt in der Mitte bei 0,5 s, bei Calls ohne Pause dazwischen bei bis zu 1,7 s.
 
 ## Was es schon gibt
 
@@ -64,7 +100,7 @@ Zwei Kandidaten hinter derselben Schnittstelle:
 1. **Vosk mit fester Call-Liste.** Kann nur Wörter aus der Liste ausgeben. Im Vorabtest brauchbar. Nachteil: Das letzte Release im npm-Verzeichnis stammt von 2022.
 2. **Apple Speech mit eigenem Sprachmodell** (ab macOS 14). Erlaubt eigene Aussprachen, etwa für „allemande“. Nachteil: Es bevorzugt Calls nur, statt sich auf sie zu beschränken.
 
-Start mit Vosk. Die Entscheidung fällt in Phase 1 anhand echter Aufnahmen.
+Die Wahl ist auf Vosk gefallen, siehe dritte Messung.
 
 Sd kann die in der aktuellen Formation möglichen Calls auflisten. Diese Liste dient nur als Entscheidungshilfe bei ähnlich klingenden Calls. Als harter Filter wäre sie falsch: Ein illegaler Call würde sonst still zu einem anderen, legalen umgedeutet.
 
@@ -137,11 +173,12 @@ Noch angenommen: Üben zuerst, Auftritt vor Publikum später.
 
 ## Nächste Schritte
 
-1. **Aufnahmen**, sobald sie da sind: 5 bis 10 Minuten vom Ausgang „Voice only“, während Musik läuft, dazu eine grobe Liste der gerufenen Calls. Damit startet Phase 1.
-2. **Phase 5** hängt nicht vom Mikrofon ab und ist vorgezogen: Die Animationen aus Taminations sind drin, mit Dauer in Beats. Auch die Handhaltungen werden gezeichnet. Es fehlt noch der Takt der Musik.
-3. **Vor Phase 4** ist Phase 1 abgeschlossen und der Erkenner ausgewählt.
+1. **Test an der Anlage:** mit „Voice only“ und laufender Musik callen, dazu eine Aufnahme von 5 bis 10 Minuten mit „sqwhere Aufnahme“ (siehe README) und eine grobe Liste der gerufenen Calls.
+2. **Verzögerung** bei Calls ohne Pause verkürzen: Vosk liefert schon Zwischenstände, die App wartet noch auf die Pause.
+3. **Ansagen:** verhindern, dass aus normalem Reden Calls werden.
+4. **Phase 5:** Die Animationen und Handhaltungen aus Taminations sind drin. Es fehlt noch der Takt der Musik.
 
-Für den Anschluss an den Mac ist ein USB-Audiointerface mit Line-Eingang vorgesehen. Die Kopfhörerbuchse des MacBooks ist nicht für Line-Pegel gemacht.
+Den Anschluss an den Mac übernimmt ein Behringer Xenyx 302USB. Die Kopfhörerbuchse des MacBooks ist nicht für Line-Pegel gemacht.
 
 ## Quellen
 
