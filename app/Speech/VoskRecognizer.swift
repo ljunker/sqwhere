@@ -20,12 +20,16 @@ public final class VoskRecognizer: SpeechRecognizer, @unchecked Sendable {
     public let unknownWords: [String]
 
     /// The folder contains libvosk.dylib and the model, see tools/fetch_vosk.sh.
-    public init(folder: URL, calls: CallList) throws {
-        let library = try Library(path: folder.appending(path: "libvosk.dylib").path)
+    public convenience init(folder: URL, calls: CallList) throws {
+        try self.init(library: folder.appending(path: "libvosk.dylib"), model: folder.appending(path: "model"), calls: calls)
+    }
+
+    public init(library: URL, model modelFolder: URL, calls: CallList) throws {
+        let library = try Library(path: library.path)
         self.library = library
         library.setLogLevel(-1)
-        guard let model = library.newModel(folder.appending(path: "model").path) else {
-            throw Failure(reason: "Das Vosk-Modell in \(folder.path) lässt sich nicht laden.")
+        guard let model = library.newModel(modelFolder.path) else {
+            throw Failure(reason: "Das Vosk-Modell in \(modelFolder.path) lässt sich nicht laden.")
         }
         self.model = model
         let phrases = calls.entries.map {

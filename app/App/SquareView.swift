@@ -26,7 +26,7 @@ struct SquareView: View {
                     .padding([.top, .horizontal], 20)
             }
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(.background)
         .accessibilityElement()
         .accessibilityLabel("Square")
         .accessibilityValue(session.formation)

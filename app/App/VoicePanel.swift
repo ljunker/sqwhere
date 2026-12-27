@@ -16,10 +16,15 @@ struct VoicePanel: View {
                     Label("Zuhören", systemImage: voice.isOn ? "mic.fill" : "mic")
                 }
                 .toggleStyle(.button)
+                #if !os(macOS)
+                .buttonStyle(.bordered)
+                #endif
                 .help("Calls vom Mikrofon oder Mischpult tanzen (⌘K)")
                 if voice.state == .loading { ProgressView().controlSize(.small) }
                 Spacer()
+                #if os(macOS)
                 if voice.state == .listening { sourcePicker }
+                #endif
             }
             if voice.state == .listening {
                 LevelMeter(voice.microphone)
@@ -28,9 +33,14 @@ struct VoicePanel: View {
             if case .failed(let reason) = voice.state { problem(reason) }
             if let reason = voice.microphone.problem { problem(reason) }
             if voice.microphone.isDenied {
+                #if os(macOS)
                 problem("Erlaube sqwhere das Mikrofon in den Systemeinstellungen und starte die App neu. Das Mischpult zählt für macOS auch als Mikrofon.")
                 Link("Systemeinstellungen öffnen",
                      destination: URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+                #else
+                problem("Erlaube sqwhere das Mikrofon in den Einstellungen.")
+                Link("Einstellungen öffnen", destination: URL(string: UIApplication.openSettingsURLString)!)
+                #endif
             }
         }
     }

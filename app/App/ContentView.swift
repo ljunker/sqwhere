@@ -5,6 +5,9 @@ import SqwhereAudio
 import SqwhereCore
 import SqwhereVoice
 import SwiftUI
+#if !os(macOS)
+import GameController
+#endif
 
 struct ContentView: View {
     @Bindable var session: Session
@@ -15,12 +18,27 @@ struct ContentView: View {
             ContentUnavailableView("Sd läuft nicht", systemImage: "exclamationmark.triangle",
                                    description: Text("\(reason)\n\nBitte starte die App neu."))
         } else {
+            #if os(macOS)
             HStack(spacing: 0) {
                 SquareView(session: session)
                 Divider()
                 CallerPanel(session: session, voice: voice)
                     .frame(width: 320)
             }
+            #else
+            GeometryReader { screen in
+                // An iPad held upright has more room below the square than beside it, but
+                // not while its keyboard is on the screen.
+                let isUpright = screen.size.height > screen.size.width
+                let layout = isUpright ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+                layout {
+                    SquareView(session: session)
+                    Divider()
+                    CallerPanel(session: session, voice: voice, isWide: isUpright)
+                        .frame(width: isUpright ? nil : 360, height: isUpright ? 420 : nil)
+                }
+            }
+            #endif
         }
     }
 }
@@ -29,6 +47,8 @@ struct ContentView: View {
 struct CallerPanel: View {
     @Bindable var session: Session
     let voice: VoiceControl
+    /// Two columns instead of one.
+    var isWide = false
     @AppStorage("showsPaths") private var showsPaths = true
     @AppStorage("mentalImage") private var isMentalImage = false
     @State private var input = ""
@@ -37,64 +57,115 @@ struct CallerPanel: View {
     @FocusState private var isTyping: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VoicePanel(voice: voice)
-            Divider()
-            TextField("Calls eingeben", text: $input, selection: $cursor)
-                .textFieldStyle(.roundedBorder)
-                .font(.title3)
-                .autocorrectionDisabled()
-                .focused($isTyping)
-                .onSubmit(submit)
-                .onChange(of: input) {
-                    selection = nil
-                    session.suggest(for: input)
-                }
-                .onKeyPress(.downArrow) { select(+1) }
-                .onKeyPress(.upArrow) { select(-1) }
-                .onKeyPress(.tab) {
-                    guard !session.suggestions.isEmpty else { return .ignored }
-                    fill(session.suggestions[selection ?? 0])
-                    return .handled
-                }
-
-            if let notice = session.visibleNotice {
-                Label(notice.text, systemImage: notice.kind == .problem ? "xmark.octagon.fill" : "info.circle")
-                    .foregroundStyle(notice.kind == .problem ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            if session.suggestions.isEmpty { history } else { suggestions }
-
-            Divider()
-            LabeledContent("Formation", value: session.formation.isEmpty ? "ohne Namen" : session.formation)
-            LabeledContent("Abschluss", value: resolveText)
-            HStack {
-                Slider(value: $session.beatsPerMinute, in: 90...150) { Text("Tempo") }
-                Text("\(Int(session.beatsPerMinute.rounded())) BPM")
-                    .monospacedDigit()
-                    .frame(width: 64, alignment: .trailing)
-            }
-            .disabled(!showsPaths)
-            HStack {
-                Toggle("Laufwege", isOn: $showsPaths)
-                    .help("Aus: sofort die Endstellung zeigen (⌘L)")
-                Spacer()
-                Toggle("Mental Image", isOn: $isMentalImage)
-                    .help("Nur Boy 1 ist zu erkennen (⌘I)")
-            }
-            HStack {
-                Button("Zurück", systemImage: "arrow.uturn.backward") { session.undo() }
-                    .disabled(session.history.isEmpty)
-                    .help("Letzten Call zurücknehmen (⌘Z)")
-                Button("Neu aufstellen", systemImage: "square.grid.2x2") { session.reset() }
-                    .disabled(session.history.isEmpty)
-                    .help("Zurück in die Grundaufstellung (⌘R)")
-            }
+        let layout = isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: 24)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+        layout {
+            VStack(alignment: .leading, spacing: 14) { calls }
+            if !isWide { Divider() }
+            VStack(alignment: .leading, spacing: 14) { controls }
         }
         .padding(16)
-        .onAppear { isTyping = true }
+        .onAppear { isTyping = Self.hasKeyboard }
+    }
+
+    /// Without a keyboard, typing would cover half of the iPad.
+    private static var hasKeyboard: Bool {
+        #if os(macOS)
+        true
+        #else
+        GCKeyboard.coalesced != nil
+        #endif
+    }
+
+    @ViewBuilder private var calls: some View {
+        VoicePanel(voice: voice)
+        Divider()
+        TextField("Calls eingeben", text: $input, selection: $cursor)
+            .textFieldStyle(.roundedBorder)
+            .font(.title3)
+            .autocorrectionDisabled()
+            #if !os(macOS)
+            .textInputAutocapitalization(.never)
+            .submitLabel(.go)
+            #endif
+            .focused($isTyping)
+            .onSubmit(submit)
+            .onChange(of: input) {
+                selection = nil
+                session.suggest(for: input)
+            }
+            .onKeyPress(.downArrow) { select(+1) }
+            .onKeyPress(.upArrow) { select(-1) }
+            .onKeyPress(.tab) {
+                guard !session.suggestions.isEmpty else { return .ignored }
+                fill(session.suggestions[selection ?? 0])
+                return .handled
+            }
+
+        if let notice = session.visibleNotice {
+            Label(notice.text, systemImage: notice.kind == .problem ? "xmark.octagon.fill" : "info.circle")
+                .foregroundStyle(notice.kind == .problem ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+
+        if session.suggestions.isEmpty { history } else { suggestions }
+    }
+
+    @ViewBuilder private var controls: some View {
+        LabeledContent("Formation", value: session.formation.isEmpty ? "ohne Namen" : session.formation)
+        LabeledContent("Abschluss", value: resolveText)
+        HStack {
+            Slider(value: $session.beatsPerMinute, in: 90...150) { Text("Tempo") }
+            Text("\(Int(session.beatsPerMinute.rounded())) BPM")
+                .monospacedDigit()
+                .fixedSize()
+                .frame(minWidth: 64, alignment: .trailing)
+        }
+        .disabled(!showsPaths)
+        #if os(macOS)
+        HStack {
+            pathsToggle
+            Spacer()
+            imageToggle
+        }
+        #else
+        pathsToggle
+        imageToggle
+        #endif
+        HStack {
+            Button("Zurück", systemImage: "arrow.uturn.backward") { session.undo() }
+                .disabled(session.history.isEmpty)
+                .help("Letzten Call zurücknehmen (⌘Z)")
+            Button("Neu aufstellen", systemImage: "square.grid.2x2") { session.reset() }
+                .disabled(session.history.isEmpty)
+                .help("Zurück in die Grundaufstellung (⌘R)")
+        }
+        #if !os(macOS)
+        .buttonStyle(.bordered)
+        .lineLimit(1)
+        #endif
+        #if !os(macOS)
+        SettingsView()
+        #endif
+    }
+
+    private var pathsToggle: some View {
+        Toggle("Laufwege", isOn: $showsPaths)
+            .help("Aus: sofort die Endstellung zeigen (⌘L)")
+    }
+
+    private var imageToggle: some View {
+        Toggle("Mental Image", isOn: $isMentalImage)
+            .help("Nur Boy 1 ist zu erkennen (⌘I)")
+    }
+
+    /// Fingers need more room than a mouse pointer.
+    private static var rowPadding: CGFloat {
+        #if os(macOS)
+        3
+        #else
+        9
+        #endif
     }
 
     private var resolveText: String {
@@ -111,7 +182,7 @@ struct CallerPanel: View {
                         Button { choose(call) } label: {
                             Text(call)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.vertical, 3)
+                                .padding(.vertical, Self.rowPadding)
                                 .padding(.horizontal, 8)
                                 .background(index == selection ? Color.accentColor.opacity(0.25) : .clear,
                                             in: .rect(cornerRadius: 5))
@@ -182,7 +253,7 @@ struct CallerPanel: View {
     private func dance(_ call: String) {
         Task {
             input = await session.call(call)
-            isTyping = true
+            isTyping = Self.hasKeyboard
         }
     }
 }

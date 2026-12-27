@@ -4,21 +4,32 @@ options:
   bundleIdPrefix: de.larsjunker
   deploymentTarget:
     macOS: "27.0"
+    iOS: "27.0"
   createIntermediateGroups: true
+configFiles:
+  Debug: Signing.xcconfig
+  Release: Signing.xcconfig
 settings:
   base:
     SWIFT_VERSION: "6.0"
     ARCHS: arm64
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
+    # Only a real iPad insists on a certificate, see Signing.xcconfig.
+    "CODE_SIGN_IDENTITY[sdk=iphoneos*]": Apple Development
+    "CODE_SIGN_STYLE[sdk=iphoneos*]": Automatic
+    TARGETED_DEVICE_FAMILY: "2"
     # The engine is built by CMake, which reads and writes outside of Xcode's sandbox.
     ENABLE_USER_SCRIPT_SANDBOXING: NO
-    ENGINE_BUILD_DIR: $(BUILD_DIR)/engine
+    ENGINE_BUILD_DIR: $(BUILD_DIR)/engine$(EFFECTIVE_PLATFORM_NAME)
     SWIFT_INCLUDE_PATHS: $(SRCROOT)/../engine/include/sqwhere
     LIBRARY_SEARCH_PATHS: $(inherited) $(ENGINE_BUILD_DIR)
 
 aggregateTargets:
   Engine:
+    settings:
+      base:
+        SUPPORTED_PLATFORMS: macosx iphoneos iphonesimulator
     buildScripts:
       - name: Build Sd and the engine with CMake
         basedOnDependencyAnalysis: false
@@ -29,21 +40,37 @@ aggregateTargets:
             echo "error: CMake is missing. Install it with: brew install cmake"
             exit 1
           fi
-          cmake -S "$SRCROOT/.." -B "$ENGINE_BUILD_DIR" -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release
-          cmake --build "$ENGINE_BUILD_DIR" -j8 --target sqwhere_engine sd_calls
+          # Without Xcode's variables, which would make CMake build for the wrong platform.
+          build() { env -i PATH="$PATH" HOME="$HOME" cmake "$@"; }
+          options="-DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release"
+          if [ "$PLATFORM_NAME" = macosx ]; then
+            build -S "$SRCROOT/.." -B "$ENGINE_BUILD_DIR" $options
+            build --build "$ENGINE_BUILD_DIR" -j8 --target sqwhere_engine sd_calls
+          else
+            # The call database is the same everywhere, but its compiler has to run on the Mac.
+            build -S "$SRCROOT/.." -B "$BUILD_DIR/engine" $options
+            build --build "$BUILD_DIR/engine" -j8 --target sd_calls
+            build -S "$SRCROOT/.." -B "$ENGINE_BUILD_DIR" $options -DCMAKE_SYSTEM_NAME=iOS \
+              -DCMAKE_OSX_SYSROOT="$PLATFORM_NAME" -DCMAKE_OSX_ARCHITECTURES=arm64 \
+              -DCMAKE_OSX_DEPLOYMENT_TARGET="$IPHONEOS_DEPLOYMENT_TARGET"
+            build --build "$ENGINE_BUILD_DIR" -j8 --target sqwhere_engine
+            cp "$BUILD_DIR/engine/sd_calls.dat" "$ENGINE_BUILD_DIR/"
+          fi
 
 targets:
   # Everything except the views, so that it can be tested without starting the app.
   SqwhereCore:
     type: library.static
-    platform: macOS
+    platform: auto
+    supportedDestinations: [macOS, iOS]
     sources: [Core]
     dependencies:
       - target: Engine
 
   sqwhere:
     type: application
-    platform: macOS
+    platform: auto
+    supportedDestinations: [macOS, iOS]
     sources:
       - App
       - &animations
@@ -58,6 +85,12 @@ targets:
       - target: SqwhereAudio
       - target: SqwhereSpeech
       - target: SqwhereVoice
+    settings:
+      base:
+        # XcodeGen would choose others for an app that runs on both.
+        CODE_SIGN_IDENTITY: "-"
+        "CODE_SIGN_IDENTITY[sdk=iphoneos*]": Apple Development
+        TARGETED_DEVICE_FAMILY: "2"
     info:
       path: Info.plist   # Generated as well.
       properties:
@@ -69,18 +102,43 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSHumanReadableCopyright: "© 2026 Lars Junker, GPL 3 oder später"
         NSMicrophoneUsageDescription: Damit hört die App deine Calls und lässt den Square tanzen.
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false   # There is only one square.
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
     postBuildScripts:
       - name: Copy Vosk
         basedOnDependencyAnalysis: false
         script: |
           source="$SRCROOT/../build/vosk"
-          target="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/vosk"
+          resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/vosk"
           if [ ! -d "$source" ]; then
             echo "warning: Without Vosk, the app cannot listen. Get it with: tools/fetch_vosk.sh"
             exit 0
           fi
-          mkdir -p "$target"
-          rsync -a --delete "$source/" "$target/"
+          mkdir -p "$resources"
+          if [ "$PLATFORM_NAME" = macosx ]; then
+            rsync -a --delete "$source/" "$resources/"
+            exit 0
+          fi
+          library="$SRCROOT/../build/vosk-ios/$PLATFORM_NAME/Vosk"
+          if [ ! -f "$library" ]; then
+            echo "warning: Without Vosk, the app cannot listen. Build it with: tools/build_vosk_ios.sh"
+            exit 0
+          fi
+          rsync -a --delete "$source/model/" "$resources/model/"
+          # The iPad loads code from signed frameworks only.
+          framework="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/Vosk.framework"
+          mkdir -p "$framework"
+          cp "$library" "$framework/Vosk"
+          cp "$SRCROOT/../tools/vosk-ios/Info.plist" "$framework/"
+          if [ "$CODE_SIGNING_ALLOWED" = YES ]; then
+            codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" "$framework"
+          fi
       - &callDatabase
         name: Copy the call database
         inputFiles: [$(ENGINE_BUILD_DIR)/sd_calls.dat]
@@ -91,7 +149,8 @@ targets:
 
   SqwhereCoreTests:
     type: bundle.unit-test
-    platform: macOS
+    platform: auto
+    supportedDestinations: [macOS, iOS]
     sources:
       - CoreTests
       - path: ../engine/tests/sequences.txt
@@ -107,7 +166,8 @@ targets:
   # Sound input for the recorder and for the app.
   SqwhereAudio:
     type: library.static
-    platform: macOS
+    platform: auto
+    supportedDestinations: [macOS, iOS]
     sources: [Audio]
 
   Aufnahme:
@@ -134,7 +194,8 @@ targets:
 
   SqwhereAudioTests:
     type: bundle.unit-test
-    platform: macOS
+    platform: auto
+    supportedDestinations: [macOS, iOS]
     sources: [AudioTests]
     dependencies:
       - target: SqwhereAudio
@@ -145,7 +206,8 @@ targets:
   # Speech recognition.
   SqwhereSpeech:
     type: library.static
-    platform: macOS
+    platform: auto
+    supportedDestinations: [macOS, iOS]
     sources:
       - path: Speech
         excludes: [calls.txt]
@@ -153,7 +215,8 @@ targets:
   # Lets the square dance to what the microphone hears.
   SqwhereVoice:
     type: library.static
-    platform: macOS
+    platform: auto
+    supportedDestinations: [macOS, iOS]
     sources: [Voice]
     dependencies:
       - target: SqwhereCore
@@ -162,7 +225,8 @@ targets:
 
   SqwhereVoiceTests:
     type: bundle.unit-test
-    platform: macOS
+    platform: auto
+    supportedDestinations: [macOS, iOS]
     sources:
       - VoiceTests
       - *callList
@@ -195,7 +259,8 @@ targets:
 
   SqwhereSpeechTests:
     type: bundle.unit-test
-    platform: macOS
+    platform: auto
+    supportedDestinations: [macOS, iOS]
     sources:
       - SpeechTests
       - path: Speech/calls.txt

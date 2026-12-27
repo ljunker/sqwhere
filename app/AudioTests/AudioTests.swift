@@ -77,10 +77,10 @@ private let headset = AudioSource(id: "headset", name: "USB Headset", isUSB: tru
     #expect(try AVAudioFile(forReading: url).length == 4_800)
 }
 
-@Test func convertsForSpeechRecognition() {
+@Test(arguments: [48_000, 44_100]) func convertsForSpeechRecognition(rate: Int) {
     func converted(_ frequency: Double) -> [Double] {
-        let downsampler = Downsampler(sampleRate: 16_000)
-        let sound = (0..<48_000).map { Float(sin(Double($0) * 2 * .pi * frequency / 48_000)) * 0.5 }
+        let downsampler = Downsampler(from: rate, to: 16_000)
+        let sound = (0..<rate).map { Float(sin(Double($0) * 2 * .pi * frequency / Double(rate))) * 0.5 }
         return stride(from: 0, to: sound.count, by: 512).flatMap { start in
             downsampler.convert(Array(sound[start..<min(start + 512, sound.count)]))
         }.map { Double($0) / 32768 }
@@ -94,3 +94,24 @@ private let headset = AudioSource(id: "headset", name: "USB Headset", isUSB: tru
     // What does not fit into fewer samples must not turn into noise.
     #expect(converted(10_000).dropFirst(100).allSatisfy { abs($0) < 0.01 })
 }
+
+#if !os(macOS)
+@Test(arguments: [true, false]) func readsWhatTheMicrophoneDelivers(isInterleaved: Bool) throws {
+    let format = try #require(AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 44_100, channels: 2, interleaved: isInterleaved))
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 3))
+    #expect(AudioChunk(buffer) == nil)
+    buffer.frameLength = 3
+    let sound = try #require(buffer.floatChannelData)
+    for (frame, (left, right)) in [(0.5, 0.5), (1, 0), (-0.25, 0.75)].enumerated() as EnumeratedSequence<[(Float, Float)]> {
+        if isInterleaved {
+            (sound[0][2 * frame], sound[0][2 * frame + 1]) = (left, right)
+        } else {
+            (sound[0][frame], sound[1][frame]) = (left, right)
+        }
+    }
+    let chunk = try #require(AudioChunk(buffer))
+    #expect(chunk.samples == [0.5, 0.5, 0.25])
+    #expect(chunk.peaks == [1, 0.75])
+    #expect(chunk.sampleRate == 44_100)
+}
+#endif
