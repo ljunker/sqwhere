@@ -69,10 +69,14 @@ public final class Session {
 
     /// Dances one or more calls and returns the ones that are left, because the
     /// first of them does not work. If a call is not understood, nobody moves.
+    /// Spoken calls leave alone what is being typed.
     @discardableResult
-    public func call(_ text: String) async -> String {
-        lookup?.cancel()
-        leftover = text
+    public func call(_ text: String, isSpoken: Bool = false) async -> String {
+        if !isSpoken {
+            lookup?.cancel()
+            leftover = text
+        }
+        var remaining = text
         await enqueue { [self] in
             guard let engine else { return }
             let found = await engine.split(text)
@@ -85,7 +89,7 @@ public final class Session {
                     let isUnknown = found.status != .ok && result.status == .unknownCall
                     notice = isUnknown ? Self.problem(found, call: found.message)
                         : Self.problem(result, call: call)
-                    suggestions = isUnknown ? found.candidates : result.candidates
+                    if !isSpoken { suggestions = isUnknown ? found.candidates : result.candidates }
                     failIfDead(result)
                     break
                 }
@@ -94,7 +98,7 @@ public final class Session {
                 let isNewSequence = result.callCount <= history.count
                 if isNewSequence { history.removeAll() }
                 history.append(result.lastCall)
-                suggestions = []
+                if !isSpoken { suggestions = [] }
                 show(result)
                 hints += notice.map { [$0.text] } ?? []
                 notice = hints.isEmpty ? nil : Notice(kind: .hint, text: hints.joined(separator: "\n"))
@@ -112,9 +116,10 @@ public final class Session {
                     standStill(at: poses)
                 }
             }
-            leftover = calls.joined(separator: ", ")
+            remaining = calls.joined(separator: ", ")
+            if !isSpoken { leftover = remaining }
         }.value
-        return leftover ?? ""
+        return remaining
     }
 
     private func motion(to poses: [Pose], for result: EngineResult) async -> Motion? {

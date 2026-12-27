@@ -10,7 +10,7 @@ struct RecorderView: View {
     @State private var player = Player()
 
     var body: some View {
-        if recorder.isDenied {
+        if recorder.microphone.isDenied {
             ContentUnavailableView {
                 Label("Kein Zugriff auf den Ton", systemImage: "mic.slash")
             } description: {
@@ -22,7 +22,7 @@ struct RecorderView: View {
         } else {
             VStack(alignment: .leading, spacing: 16) {
                 sourcePicker
-                LevelMeter(levels: recorder.levels, recentPeak: recorder.recentPeak)
+                LevelMeter(recorder.microphone)
                 advice
                 recordButton
                 if let problem = recorder.problem ?? player.problem {
@@ -39,12 +39,12 @@ struct RecorderView: View {
 
     private var sourcePicker: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Picker("Eingang", selection: Binding(get: { recorder.source?.id }, set: { recorder.select($0) })) {
-                if recorder.source == nil { Text("Bitte wählen").tag(String?.none) }
-                ForEach(recorder.sources) { Text($0.name).tag(Optional($0.id)) }
+            Picker("Eingang", selection: Binding(get: { recorder.microphone.source?.id }, set: { recorder.select($0) })) {
+                if recorder.microphone.source == nil { Text("Bitte wählen").tag(String?.none) }
+                ForEach(recorder.microphone.sources) { Text($0.name).tag(Optional($0.id)) }
             }
             .disabled(recorder.isRecording)
-            if let source = recorder.source, !source.isUSB {
+            if let source = recorder.microphone.source, !source.isUSB {
                 Label("Das ist kein USB-Gerät. Das Xenyx heißt hier meist „USB Audio CODEC“.",
                       systemImage: "exclamationmark.triangle")
                     .font(.callout)
@@ -55,7 +55,7 @@ struct RecorderView: View {
 
     private var advice: some View {
         HStack {
-            switch Level.verdict(recorder.recentPeak) {
+            switch Level.verdict(recorder.microphone.recentPeak) {
             case .silent: Label("Kein Signal", systemImage: "speaker.slash").foregroundStyle(.secondary)
             case .quiet: Label("Zu leise, etwas aufdrehen", systemImage: "arrow.up").foregroundStyle(.orange)
             case .good: Label("Pegel ist gut", systemImage: "checkmark").foregroundStyle(.green)
@@ -63,7 +63,7 @@ struct RecorderView: View {
             case .clipping: Label("Übersteuert, zurückdrehen", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
             }
             Spacer()
-            if recorder.isRecording && recorder.hasClipped {
+            if recorder.isRecording && recorder.microphone.hasClipped {
                 Text("Aufnahme war schon übersteuert").foregroundStyle(.red)
             }
         }
@@ -89,7 +89,7 @@ struct RecorderView: View {
             .tint(.red)
             .controlSize(.extraLarge)
             .keyboardShortcut("r")
-            .disabled(recorder.source == nil)
+            .disabled(recorder.microphone.source == nil)
             .help("Aufnahme starten und beenden (⌘R)")
 
             if recorder.isRecording {
@@ -135,59 +135,6 @@ struct RecorderView: View {
     private static func time(_ seconds: Double) -> String {
         Duration.seconds(seconds.rounded(.down)).formatted(.time(pattern: seconds < 3600 ? .minuteSecond : .hourMinuteSecond))
     }
-}
-
-/// One bar per channel. The green part of the scale is where loud calls should end.
-struct LevelMeter: View {
-    let levels: [Double]
-    let recentPeak: Double
-
-    var body: some View {
-        VStack(spacing: 4) {
-            ForEach(Array((levels.isEmpty ? [Level.silence] : levels).enumerated()), id: \.offset) { index, level in
-                HStack {
-                    if levels.count == 2 {
-                        Text(index == 0 ? "L" : "R")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(width: 12)
-                    }
-                    bar(level)
-                }
-            }
-            HStack {
-                Text("Ziel: laute Calls im grünen Bereich")
-                Spacer()
-                Text(recentPeak > Level.silence ? "\(Int(recentPeak.rounded())) dB" : "–").monospacedDigit()
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Pegel")
-        .accessibilityValue("\(Int(recentPeak.rounded())) Dezibel")
-    }
-
-    private func bar(_ level: Double) -> some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            ZStack(alignment: .leading) {
-                Rectangle().fill(.quaternary)
-                Rectangle().fill(.green.opacity(0.3))
-                    .frame(width: width * (position(Level.target.upperBound) - position(Level.target.lowerBound)))
-                    .offset(x: width * position(Level.target.lowerBound))
-                Rectangle().fill(level > Level.target.upperBound ? .red : .green)
-                    .frame(width: width * position(level))
-                Rectangle().fill(.primary)
-                    .frame(width: 2)
-                    .offset(x: min(width * position(recentPeak), width - 2))
-            }
-            .clipShape(.rect(cornerRadius: 4))
-        }
-        .frame(height: 18)
-    }
-
-    private func position(_ level: Double) -> Double { min(max(1 - level / Level.silence, 0), 1) }
 }
 
 @MainActor @Observable

@@ -23,13 +23,16 @@ private func calls(_ text: String, in list: CallList) -> [String] {
         ({who}|) run
         {who} (trade|fold) now
         back => u turn back
+        [commands]
+        stop
         [other]
         thank you
         run
         """)
     #expect(list.entries.map(\.spoken) == ["boys run", "girls run", "run", "boys trade now", "boys fold now",
-                                           "girls trade now", "girls fold now", "back", "thank you"])
-    #expect(list.entries.filter { !$0.isCall }.map(\.spoken) == ["thank you"])
+                                           "girls trade now", "girls fold now", "back", "stop", "thank you"])
+    #expect(list.entries.filter { $0.kind == .other }.map(\.spoken) == ["thank you"])
+    #expect(list.entries.filter { $0.kind == .command }.map(\.spoken) == ["stop"])
     #expect(list.entries.first { $0.spoken == "back" }?.call == "u turn back")
     for broken in ["{nobody} run", "(boys run", "boys) run", "{who"] {
         #expect(throws: CallList.Problem.self) { try CallList(broken) }
@@ -43,6 +46,10 @@ private func calls(_ text: String, in list: CallList) -> [String] {
     #expect(calls("ok now everybody swing through and then uh the boys run", in: list) == ["swing through", "boys run"])
     #expect(calls("touch 1/4 cast off 3/4 1/2 tag", in: list) == ["touch a quarter", "cast off three quarters", "half tag"])
     #expect(calls("recycle and roll", in: list) == ["recycle and roll"])
+    #expect(calls("tag the line, face right, step thru", in: list) == ["tag the line", "face right", "step through"])
+    for ending in ["right and left grand", "to a right and left grand", "to around left grand"] {
+        #expect(calls("extend \(ending)", in: list) == ["extend", "right and left grand"])
+    }
     // Half a call is no call.
     #expect(calls("square through", in: list) == [])
     #expect(calls("", in: list) == [])
@@ -75,7 +82,11 @@ private func calls(_ text: String, in list: CallList) -> [String] {
     let joined = collector.calls(in: said("square through four", at: 1.2))
     #expect(joined.map(\.call) == ["heads square through four"])
     #expect(joined.first?.start == 0.4)
+    // Commands and the way home count as well, but not what is only told apart.
+    let others = collector.calls(in: said("square your sets thank you everybody allemande left", at: 3))
+    #expect(others.map(\.call) == ["square your sets", "left allemande"])
+    #expect(others.map(\.kind) == [.command, .call])
     // After a long pause, it is a new call.
-    #expect(collector.calls(in: said("boys", at: 5)).isEmpty)
-    #expect(collector.calls(in: said("trade", at: 8)).map(\.call) == ["trade"])
+    #expect(collector.calls(in: said("boys", at: 8)).isEmpty)
+    #expect(collector.calls(in: said("trade", at: 11)).map(\.call) == ["trade"])
 }

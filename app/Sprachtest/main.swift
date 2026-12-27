@@ -154,7 +154,7 @@ do {
             print("\n\(name), \(recording.lastPathComponent)")
             var heard: [HeardCall] = [], collector = CallCollector(list: list)
             for try await utterance in recognizer.utterances(in: try Player(recording, inRealTime: isRealTime).sound) {
-                heard += collector.calls(in: utterance)
+                heard += collector.calls(in: utterance).filter { $0.kind == .call }
                 if showsWords {
                     let words = utterance.words.map { "\($0.text) \(Int($0.confidence * 100))" }
                     print("  \(time(utterance.words[0].start))  | \(words.joined(separator: "  "))")

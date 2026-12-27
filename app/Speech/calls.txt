@@ -6,8 +6,9 @@
 #   {who}   one of the words defined by "who ="
 #   a => b  a is spoken, b is what Sd calls it
 #
-# Calls above the line [other] are understood by Sd, a test makes sure of that.
-# Those below are heard as well, so that they are not mistaken for something else.
+# Calls above the line [commands] are understood by the engine, a test makes sure of that.
+# Commands are for the app. Those below [other] are heard as well, so that they are not
+# mistaken for something else.
 
 who = boys|girls|men|ladies|centers|ends|heads|sides|leads|trailers
 gender = boys|girls|men|ladies
@@ -57,6 +58,8 @@ half square through
 {part} (fold|cross fold)
 (heads|sides|centers|) pass the ocean
 extend
+step through
+({who}|) face (in|out|left|right)
 wheel and deal
 (centers|) (wheel and deal|bend the line)
 zoom
@@ -125,21 +128,29 @@ dixie grand
 (wheel and deal|ferris wheel|recycle) and spread
 (wheel and deal|ferris wheel|recycle|flutter wheel|reverse flutter wheel) and sweep a quarter
 
+# The way home
+(everybody|) allemande left => left allemande
+left allemande
+right and left grand
+to a right and left grand => right and left grand
+# This is what "to a right 'n left grand" sounds like when called quickly.
+around left grand => right and left grand
+(everybody|) promenade => promenade home
+promenade home
+
+[commands]
+square your sets
+
 [other]
 (all four|) (ladies|) teacup chain
 (heads|sides|) separate around (one|two)
-square your sets
 (join hands|) circle (left|right)
 (circle|) (left|right) halfway
-(everybody|) allemande left
-left allemande
 (allemande|) thar
-right and left grand
 (wrong way|) grand
 grand square
 weave the ring
-(everybody|) promenade
-promenade (home|halfway|single file|three quarters)
+promenade (halfway|single file|three quarters)
 (heads|sides) promenade halfway
 swing your partner
 swing your corner

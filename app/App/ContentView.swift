@@ -1,11 +1,14 @@
 // Copyright (C) 2026 Lars Junker
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+import SqwhereAudio
 import SqwhereCore
+import SqwhereVoice
 import SwiftUI
 
 struct ContentView: View {
     @Bindable var session: Session
+    let voice: VoiceControl
 
     var body: some View {
         if let reason = session.fatalError {
@@ -15,7 +18,7 @@ struct ContentView: View {
             HStack(spacing: 0) {
                 SquareView(session: session)
                 Divider()
-                CallerPanel(session: session)
+                CallerPanel(session: session, voice: voice)
                     .frame(width: 320)
             }
         }
@@ -25,6 +28,7 @@ struct ContentView: View {
 /// Everything the caller needs and the audience does not.
 struct CallerPanel: View {
     @Bindable var session: Session
+    let voice: VoiceControl
     @AppStorage("showsPaths") private var showsPaths = true
     @AppStorage("mentalImage") private var isMentalImage = false
     @State private var input = ""
@@ -34,6 +38,8 @@ struct CallerPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            VoicePanel(voice: voice)
+            Divider()
             TextField("Calls eingeben", text: $input, selection: $cursor)
                 .textFieldStyle(.roundedBorder)
                 .font(.title3)

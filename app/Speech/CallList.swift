@@ -5,13 +5,22 @@ import Foundation
 
 /// Everything the speech recognition listens for. See calls.txt.
 public struct CallList: Sendable {
+    public enum Kind: Hashable, Sendable {
+        /// The engine knows it.
+        case call
+        /// The caller wants something from the app.
+        case command
+        /// Only here to be told apart from calls.
+        case other
+    }
+
     public struct Entry: Hashable, Sendable {
         /// What the caller says, in lower case and without digits.
         public let spoken: String
         /// The same for the engine.
         public let call: String
-        /// Whether Sd knows it. Otherwise it is only here to be told apart from calls.
-        public let isCall: Bool
+        public let kind: Kind
+        public var isCall: Bool { kind == .call }
     }
 
     public struct Problem: LocalizedError {
@@ -26,17 +35,18 @@ public struct CallList: Sendable {
     public init(_ text: String) throws {
         var definitions: [String: String] = [:]
         var entries: [Entry] = []
-        var isCall = true
+        var kind = Kind.call
         for line in text.split(whereSeparator: \.isNewline).map({ $0.trimmingCharacters(in: .whitespaces) }) {
             if line.isEmpty || line.hasPrefix("#") { continue }
-            if line == "[other]" { isCall = false; continue }
+            if line == "[commands]" { kind = .command; continue }
+            if line == "[other]" { kind = .other; continue }
             if let definition = line.wholeMatch(of: /(\w+) = (.+)/) {
                 definitions[String(definition.1)] = String(definition.2)
                 continue
             }
             let sides = line.components(separatedBy: " => ")
             for spoken in try Self.expand(sides[0], definitions) where !spoken.isEmpty {
-                entries.append(Entry(spoken: spoken, call: sides.count == 2 ? sides[1] : spoken, isCall: isCall))
+                entries.append(Entry(spoken: spoken, call: sides.count == 2 ? sides[1] : spoken, kind: kind))
             }
         }
         var seen = Set<String>()

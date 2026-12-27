@@ -76,3 +76,21 @@ private let headset = AudioSource(id: "headset", name: "USB Headset", isUSB: tru
     tap.receive(chunk)
     #expect(try AVAudioFile(forReading: url).length == 4_800)
 }
+
+@Test func convertsForSpeechRecognition() {
+    func converted(_ frequency: Double) -> [Double] {
+        let downsampler = Downsampler(sampleRate: 16_000)
+        let sound = (0..<48_000).map { Float(sin(Double($0) * 2 * .pi * frequency / 48_000)) * 0.5 }
+        return stride(from: 0, to: sound.count, by: 512).flatMap { start in
+            downsampler.convert(Array(sound[start..<min(start + 512, sound.count)]))
+        }.map { Double($0) / 32768 }
+    }
+    let audible = converted(440)
+    #expect(abs(audible.count - 16_000) < 100)
+    // No gaps between the chunks: the tone stays pure.
+    let crossings = zip(audible, audible.dropFirst()).count { $0 < 0 && $1 >= 0 }
+    #expect(abs(crossings - 440) <= 3)
+    #expect(zip(audible, audible.dropFirst()).allSatisfy { abs($1 - $0) < 0.1 })
+    // What does not fit into fewer samples must not turn into noise.
+    #expect(converted(10_000).dropFirst(100).allSatisfy { abs($0) < 0.01 })
+}
